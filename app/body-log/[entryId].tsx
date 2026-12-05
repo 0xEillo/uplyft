@@ -50,7 +50,7 @@ import {
     type BodyLogEntryWithImages,
     type BodyLogImage,
 } from '@/lib/body-log/metadata'
-import { AiOrb } from '@/components/ai-orb'
+import { RepBotAvatar } from '@/components/rep-bot-avatar'
 import { database } from '@/lib/database'
 import { supabase } from '@/lib/supabase'
 import { normalizeImageUris } from '@/lib/utils/image-normalization'
@@ -1480,7 +1480,7 @@ export default function BodyLogDetailScreen() {
                 {entry?.analysis_summary && (
                   <View style={[styles.coachNotes, { backgroundColor: colors.surfaceCard, borderColor: colors.border }]}>
                     <View style={styles.coachNotesHead}>
-                      <AiOrb size={22} />
+                      <RepBotAvatar size={22} />
                       <Text style={[styles.coachNotesTitle, { color: colors.textSecondary }]}>Coach Notes</Text>
                     </View>
                     <Text style={[styles.coachNotesText, { color: colors.textPrimary }]}>{entry.analysis_summary}</Text>

@@ -39,6 +39,7 @@ import { useAuth } from '@/contexts/auth-context'
 import { useProfile } from '@/contexts/profile-context'
 import { useNotifications } from '@/contexts/notification-context'
 import { useScrollToTop } from '@/contexts/scroll-to-top-context'
+import { useFloatingTabBarInset } from '@/components/floating-tab-bar'
 import { useBottomAccessoryVisibility } from '@/contexts/bottom-accessory-visibility-context'
 import type { StrengthScoreData } from '@/contexts/success-overlay-context'
 import { useSuccessOverlay } from '@/contexts/success-overlay-context'
@@ -1161,6 +1162,7 @@ export default function FeedScreen() {
 
   const insets = useSafeAreaInsets()
   const headerTotalHeight = insets.top + NAVBAR_HEIGHT
+  const tabBarInset = useFloatingTabBarInset()
 
   const listHeader = useMemo(
     () =>
@@ -1184,14 +1186,14 @@ export default function FeedScreen() {
   const listContentContainerStyle = useMemo(
     () => [
       styles.feed,
-      { paddingTop: headerTotalHeight },
+      { paddingTop: headerTotalHeight, paddingBottom: tabBarInset },
       isFeedEmpty && styles.emptyFeed,
     ],
-    [styles, headerTotalHeight, isFeedEmpty],
+    [styles, headerTotalHeight, tabBarInset, isFeedEmpty],
   )
   const scrollIndicatorInsets = useMemo(
-    () => ({ top: headerTotalHeight }),
-    [headerTotalHeight],
+    () => ({ top: headerTotalHeight, bottom: tabBarInset }),
+    [headerTotalHeight, tabBarInset],
   )
   const listEmpty = useMemo(
     () => (isFeedEmpty ? <FeedEmptyState isOffline={isOffline} /> : null),
@@ -1393,7 +1395,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     },
     feed: {
       paddingTop: 2,
-      paddingBottom: 90,
     },
     loadingContent: {
       flex: 1,

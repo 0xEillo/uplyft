@@ -27,22 +27,17 @@ import {
 } from '@/contexts/workout-composer-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { Ionicons } from '@expo/vector-icons'
-import { useRouter, useSegments } from 'expo-router'
-import { NativeTabs } from 'expo-router/unstable-native-tabs'
+import { Tabs, useRouter, useSegments } from 'expo-router'
 import React, { useEffect } from 'react'
-import { BlurView } from 'expo-blur'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   Alert,
-  Animated,
-  Platform,
+  Pressable,
   StatusBar,
+  StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native'
-
-const MINIMIZE_ON_SCROLL_TABS = new Set(['index', 'analytics', 'profile'])
+import { FloatingTabBar } from '@/components/floating-tab-bar'
 
 function formatAccessoryElapsed(seconds: number): string {
   const safeSeconds = Math.max(0, Math.floor(seconds))
@@ -62,7 +57,6 @@ function formatAccessoryElapsed(seconds: number): string {
 function TabLayoutContent() {
   const colors = useThemedColors()
   const { isDark } = useTheme()
-  const insets = useSafeAreaInsets()
   const segments = useSegments()
   const router = useRouter()
   const { scrollToTop } = useScrollToTop()
@@ -92,18 +86,7 @@ function TabLayoutContent() {
   const isTabBarHidden =
     hideForFullscreenOverlay ||
     currentTab === 'create-speech'
-  const isIOS26OrNewer =
-    Platform.OS === 'ios' &&
-    Number.parseInt(String(Platform.Version).split('.')[0] ?? '0', 10) >= 26
-  const shouldEnableTabBarMinimize =
-    isIOS26OrNewer && MINIMIZE_ON_SCROLL_TABS.has(currentTab)
-  const tabBarMinimizeBehavior = shouldEnableTabBarMinimize
-    ? 'onScrollDown'
-    : 'never'
   const isWorkoutLive = isRestTimerActive || hasActiveSession
-  const tabsWithWorkoutAccessory = new Set(['index', 'profile'])
-  const showBottomAccessory =
-    !isTabBarHidden && tabsWithWorkoutAccessory.has(currentTab)
   const handleOpenCreatePost = () => router.push('/create-post')
   const getChatReturnTab = () => {
     if (currentTab === 'profile' || currentTab === 'analytics') {
@@ -129,153 +112,54 @@ function TabLayoutContent() {
     )
   }
 
+  const handleTabReselect = (name: string) => {
+    if (name === 'index' || name === 'profile') {
+      scrollToTop(name)
+    }
+  }
+  const handleOpenChat = () => {
+    router.push({
+      pathname: '/chat',
+      params: { returnToTab: getChatReturnTab() },
+    })
+  }
+
   return (
     <>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <NativeTabs
+      <Tabs
         backBehavior="history"
-        hidden={isTabBarHidden}
-        minimizeBehavior={tabBarMinimizeBehavior}
-        tintColor={colors.brandPrimary}
-        iconColor={colors.textSecondary}
-        backgroundColor={
-          isDark ? 'rgba(17, 17, 17, 0.38)' : 'rgba(255, 255, 255, 0.56)'
-        }
-        blurEffect={
-          isDark
-            ? 'systemUltraThinMaterialDark'
-            : 'systemUltraThinMaterialLight'
-        }
-        labelStyle={{
-          color: colors.textSecondary,
-          fontSize: 11,
-          fontWeight: '600',
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: colors.bg },
         }}
+        tabBar={(props) => (
+          <FloatingTabBar
+            {...props}
+            hidden={isTabBarHidden}
+            pillHideProgress={bottomAccessoryVisibility?.hideProgress}
+            onTabReselect={handleTabReselect}
+            onOpenChat={handleOpenChat}
+            pill={
+              <TimedAccessoryAction
+                textPrimary={colors.textPrimary}
+                textSecondary={colors.textSecondary}
+                accentColor={colors.statusSuccess}
+                onOpen={handleOpenCreatePost}
+                onDiscard={handleDiscardWorkoutProgress}
+                isLive={isWorkoutLive}
+              />
+            }
+          />
+        )}
       >
-        <NativeTabs.Trigger
-          name="index"
-          listeners={{
-            tabPress: () => {
-              if (currentTab === 'index') {
-                scrollToTop('index')
-              }
-            },
-          }}
-        >
-          <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon
-            sf={{ default: 'house', selected: 'house.fill' }}
-            md="home"
-          />
-        </NativeTabs.Trigger>
-
-        <NativeTabs.Trigger name="analytics">
-          <NativeTabs.Trigger.Label>Progress</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon
-            sf={{ default: 'chart.bar', selected: 'chart.bar.fill' }}
-            md="trending_up"
-          />
-        </NativeTabs.Trigger>
-
-        <NativeTabs.Trigger
-          name="profile"
-          listeners={{
-            tabPress: () => {
-              if (currentTab === 'profile') {
-                scrollToTop('profile')
-              }
-            },
-          }}
-        >
-          <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon
-            sf={{ default: 'person', selected: 'person.fill' }}
-            md="person"
-          />
-        </NativeTabs.Trigger>
-
-        <NativeTabs.Trigger
-          name="gemini"
-          role="search"
-          listeners={{
-            tabPress: () => {
-              router.push({
-                pathname: '/chat',
-                params: { returnToTab: getChatReturnTab() },
-              })
-            },
-          }}
-        >
-          <NativeTabs.Trigger.Label hidden>Chat</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon
-            src={require('@/assets/images/ai-orb-tab.png')}
-            md="auto_awesome"
-            renderingMode="original"
-          />
-        </NativeTabs.Trigger>
-
-      </NativeTabs>
-
-      {showBottomAccessory ? (
-        <Animated.View
-          pointerEvents="box-none"
-          style={{
-            position: 'absolute',
-            bottom: insets.bottom + 49 + 10,
-            left: isWorkoutLive ? 16 : undefined,
-            right: 16,
-            width: isWorkoutLive ? undefined : 196,
-            shadowColor: '#000',
-            shadowOpacity: isWorkoutLive ? (isDark ? 0.28 : 0.14) : 0.18,
-            shadowRadius: isWorkoutLive ? 24 : 18,
-            shadowOffset: { width: 0, height: isWorkoutLive ? 10 : 8 },
-            zIndex: 50,
-            transform: [
-              {
-                translateY:
-                  bottomAccessoryVisibility?.hideProgress.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0, 140],
-                  }) ?? 0,
-              },
-            ],
-            opacity:
-              bottomAccessoryVisibility?.hideProgress.interpolate({
-                inputRange: [0, 1],
-                outputRange: [1, 0],
-              }) ?? 1,
-          }}
-        >
-          <BlurView
-            intensity={isWorkoutLive ? 60 : 0}
-            tint={isDark ? 'dark' : 'light'}
-            style={{
-              borderRadius: 999,
-              borderWidth: 1,
-              borderColor: isWorkoutLive
-                ? isDark
-                  ? 'rgba(255, 255, 255, 0.16)'
-                  : 'rgba(0, 0, 0, 0.08)'
-                : 'rgba(255, 255, 255, 0.22)',
-              backgroundColor: isWorkoutLive
-                ? isDark
-                  ? 'rgba(28, 28, 30, 0.9)'
-                  : 'rgba(255, 255, 255, 0.92)'
-                : colors.brandPrimary,
-              overflow: 'hidden',
-            }}
-          >
-            <TimedAccessoryAction
-              textPrimary={isWorkoutLive ? colors.textPrimary : '#fff'}
-              accentColor={colors.statusSuccess}
-              onOpen={handleOpenCreatePost}
-              onDiscard={handleDiscardWorkoutProgress}
-              isInline={false}
-              isLive={isWorkoutLive}
-            />
-          </BlurView>
-        </Animated.View>
-      ) : null}
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="analytics" />
+        <Tabs.Screen name="profile" />
+        <Tabs.Screen name="gemini" options={{ href: null }} />
+        <Tabs.Screen name="create" options={{ href: null }} />
+        <Tabs.Screen name="create-speech" options={{ href: null }} />
+      </Tabs>
 
       <PostWorkoutCelebration
         visible={isCelebrationVisible}
@@ -292,159 +176,135 @@ function TabLayoutContent() {
  * re-renders every second, not the whole tab layout.
  */
 function TimedAccessoryAction(
-  props: Omit<React.ComponentProps<typeof BaseAccessoryAction>, 'title'>,
+  props: Omit<React.ComponentProps<typeof WorkoutPillContent>, 'title'>,
 ) {
   const { isLive } = props
   const title = useWorkoutElapsedSeconds((seconds) =>
-    isLive ? `Workout ${formatAccessoryElapsed(seconds)}` : 'Start New Workout',
+    isLive ? `Workout ${formatAccessoryElapsed(seconds)}` : 'Start workout',
   )
-  return <BaseAccessoryAction {...props} title={title} />
+  return <WorkoutPillContent {...props} title={title} />
 }
 
-function BaseAccessoryAction({
+function WorkoutPillContent({
   title,
   textPrimary,
+  textSecondary,
   accentColor,
   onOpen,
   onDiscard,
-  isInline,
   isLive,
 }: {
   title: string
   textPrimary: string
+  textSecondary: string
   accentColor: string
   onOpen: () => void
   onDiscard: () => void
-  isInline: boolean
   isLive: boolean
 }) {
-  const sideSlotWidth = isLive ? (isInline ? 56 : 68) : 16
-  const contentTranslateY = isInline ? 3 : -2
-
   return (
-    <View
-      style={{
-        width: '100%',
-        height: isInline ? 42 : 52,
-        paddingHorizontal: isInline ? 10 : 12,
-        paddingVertical: 0,
-        justifyContent: 'center',
-        alignItems: 'center',
-      }}
-    >
-      <TouchableOpacity
+    <View style={pillStyles.container}>
+      <Pressable
         accessibilityRole="button"
         accessibilityLabel={isLive ? 'Resume workout' : 'Start new workout'}
-        activeOpacity={0.85}
         onPress={onOpen}
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          top: 0,
-          bottom: 0,
-          zIndex: 1,
-          justifyContent: 'center',
-          transform: [{ translateY: contentTranslateY }],
-        }}
+        style={({ pressed }) => [
+          pillStyles.mainHit,
+          pressed && { opacity: 0.6 },
+        ]}
       >
-        <View
-          style={{
-            width: '100%',
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <View
-            style={{
-              width: sideSlotWidth,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            {isLive ? (
-              <Ionicons
-                name="chevron-up"
-                size={isInline ? 16 : 22}
-                color={textPrimary}
-              />
-            ) : null}
-          </View>
-
-          <View
-            style={{
-              flex: 1,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: isLive ? 10 : 6,
-            }}
-          >
-            {isLive ? (
-              <View
-                style={{
-                  width: isInline ? 7 : 11,
-                  height: isInline ? 7 : 11,
-                  borderRadius: 999,
-                  backgroundColor: accentColor,
-                }}
-              />
-            ) : (
-              <Ionicons
-                name="play"
-                size={isInline ? 14 : 18}
-                color={textPrimary}
-              />
-            )}
-            <Text
-              numberOfLines={1}
-              style={{
-                color: textPrimary,
-                fontSize: isInline ? 15 : isLive ? 17 : 15,
-                lineHeight: isInline ? 18 : 21,
-                fontWeight: '700',
-                letterSpacing: -0.2,
-                textAlign: 'center',
-              }}
-            >
-              {title}
-            </Text>
-          </View>
-
-          <View style={{ width: sideSlotWidth }} />
+        <View style={pillStyles.sideSlot}>
+          {isLive ? (
+            <Ionicons name="chevron-up" size={22} color={textPrimary} />
+          ) : null}
         </View>
-      </TouchableOpacity>
+
+        <View style={pillStyles.center}>
+          {isLive ? (
+            <View
+              style={[pillStyles.liveDot, { backgroundColor: accentColor }]}
+            />
+          ) : null}
+          <Text
+            numberOfLines={1}
+            style={[
+              pillStyles.title,
+              { color: isLive ? textPrimary : textSecondary },
+              isLive && pillStyles.liveTitle,
+            ]}
+          >
+            {title}
+          </Text>
+        </View>
+
+        <View style={pillStyles.sideSlot} />
+      </Pressable>
 
       {isLive ? (
-        <TouchableOpacity
+        <Pressable
           accessibilityRole="button"
           accessibilityLabel="Discard workout"
-          activeOpacity={0.85}
           onPress={onDiscard}
           hitSlop={8}
-          style={{
-            position: 'absolute',
-            right: isInline ? 10 : 12,
-            top: 0,
-            bottom: 0,
-            zIndex: 3,
-            paddingHorizontal: 6,
-            alignItems: 'center',
-            justifyContent: 'center',
-            transform: [{ translateY: contentTranslateY }],
-          }}
+          style={({ pressed }) => [
+            pillStyles.trailingHit,
+            pressed && { opacity: 0.6 },
+          ]}
         >
-          <Ionicons
-            name="trash-outline"
-            size={isInline ? 16 : 22}
-            color="#ff5a5f"
-          />
-        </TouchableOpacity>
+          <Ionicons name="trash-outline" size={21} color="#ff5a5f" />
+        </Pressable>
       ) : null}
     </View>
   )
 }
+
+const pillStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  mainHit: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+  },
+  sideSlot: {
+    width: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  center: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+  },
+  liveDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 999,
+  },
+  title: {
+    fontSize: 17,
+    fontWeight: '500',
+    letterSpacing: -0.2,
+  },
+  liveTitle: {
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  trailingHit: {
+    position: 'absolute',
+    right: 10,
+    top: 0,
+    bottom: 0,
+    width: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+})
 
 export default function TabLayout() {
   return (

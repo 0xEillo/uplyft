@@ -140,9 +140,17 @@ function mapMuscleToFocusGroup(
 export function StrengthBodyView({
   embedded = false,
   onWeightGateActiveChange,
+  hideTitle = false,
+  shareSheetVisible,
+  onShareSheetVisibleChange,
 }: {
   embedded?: boolean;
   onWeightGateActiveChange?: (active: boolean) => void;
+  /** Skip the in-content "Lifter Level" title row (the screen renders its own navbar). */
+  hideTitle?: boolean;
+  /** Controlled share sheet visibility, for when the share button lives in the screen's navbar. */
+  shareSheetVisible?: boolean;
+  onShareSheetVisibleChange?: (visible: boolean) => void;
 } = {}) {
   const colors = useThemedColors();
   const insets = useSafeAreaInsets();
@@ -210,7 +218,9 @@ export function StrengthBodyView({
   }, [convertInputToKg, onRefresh, user?.id, weightGateDraft, weightUnit]);
 
   const [showLevelsSheet, setShowLevelsSheet] = useState(false);
-  const [showShareSheet, setShowShareSheet] = useState(false);
+  const [internalShowShareSheet, setInternalShowShareSheet] = useState(false);
+  const showShareSheet = shareSheetVisible ?? internalShowShareSheet;
+  const setShowShareSheet = onShareSheetVisibleChange ?? setInternalShowShareSheet;
   const [hasDiscoveredMuscleTap, setHasDiscoveredMuscleTap] = useState(false);
   const [expandedMuscleGroups, setExpandedMuscleGroups] = useState<Set<string>>(
     new Set(),
@@ -897,26 +907,28 @@ export function StrengthBodyView({
     <View style={styles.contentOverlayContainer}>
       <View style={styles.contentUnderlay}>
       {/* Body Section */}
-      <View style={styles.bodySection}>
+      <View style={[styles.bodySection, hideTitle && styles.bodySectionUnderNavbar]}>
         {/* ── SECTION 1: Gamified Hero Card ── */}
-        <View style={[styles.sectionHeader, styles.sectionHeaderFirst]}>
-          <Text style={styles.screenTitleText}>Lifter Level</Text>
-          {/* Same 44pt glass shell as the Home header actions. */}
-          <LiquidGlassSurface style={styles.headerActionShell}>
-            <TouchableOpacity
-              onPress={() => setShowShareSheet(true)}
-              style={styles.headerActionButton}
-              accessibilityRole="button"
-              accessibilityLabel="Share lifter level"
-            >
-              <Ionicons
-                name="share-outline"
-                size={22}
-                color={colors.textPrimary}
-              />
-            </TouchableOpacity>
-          </LiquidGlassSurface>
-        </View>
+        {hideTitle ? null : (
+          <View style={[styles.sectionHeader, styles.sectionHeaderFirst]}>
+            <Text style={styles.screenTitleText}>Lifter Level</Text>
+            {/* Same 44pt glass shell as the Home header actions. */}
+            <LiquidGlassSurface style={styles.headerActionShell}>
+              <TouchableOpacity
+                onPress={() => setShowShareSheet(true)}
+                style={styles.headerActionButton}
+                accessibilityRole="button"
+                accessibilityLabel="Share lifter level"
+              >
+                <Ionicons
+                  name="share-outline"
+                  size={22}
+                  color={colors.textPrimary}
+                />
+              </TouchableOpacity>
+            </LiquidGlassSurface>
+          </View>
+        )}
 
         <View style={styles.heroCard}>
           {/* Level header */}
@@ -1823,6 +1835,10 @@ const createStyles = (
       flex: 1,
       paddingHorizontal: 16,
       marginTop: -64,
+    },
+    // The screen's fixed navbar already reserves the top space.
+    bodySectionUnderNavbar: {
+      marginTop: 0,
     },
 
     // Section Header

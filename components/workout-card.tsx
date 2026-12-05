@@ -10,7 +10,7 @@ import {
 } from 'react-native'
 
 import { ExerciseMediaThumbnail } from '@/components/ExerciseMedia'
-import { AiOrb } from '@/components/ai-orb'
+import { RepBotAvatar } from '@/components/rep-bot-avatar'
 import { LiquidGlassSurface } from '@/components/liquid-glass-surface'
 import { useTheme } from '@/contexts/theme-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
@@ -73,7 +73,7 @@ export function WorkoutCard({
       {/* AI attribution */}
       {showAttribution && (
         <View style={styles.coachRow}>
-          <AiOrb size={20} />
+          <RepBotAvatar size={20} />
           <Text style={styles.coachLabel}>
             Crafted for{' '}
             <Text style={styles.coachLabelName}>{username ?? 'you'}</Text>

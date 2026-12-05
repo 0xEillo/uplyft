@@ -18,7 +18,7 @@ import { useProfile } from '@/contexts/profile-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { useWeightUnits } from '@/hooks/useWeightUnits'
 import { getWeeklyCommitmentTarget } from '@/lib/commitment'
-import { AiOrb } from '@/components/ai-orb'
+import { RepBotAvatar } from '@/components/rep-bot-avatar'
 import { AI_COACH_NAME } from '@/lib/ai-coach'
 import { database } from '@/lib/database'
 import { requestTrackingPermissionDetailed } from '@/lib/facebook-sdk'
@@ -315,7 +315,7 @@ const AnimatedChatMockup = ({
             { borderBottomColor: colors.border },
           ]}
         >
-          <AiOrb size={28} />
+          <RepBotAvatar size={28} />
           <Text
             style={[chatMockupStyles.chatTitle, { color: colors.textPrimary }]}
           >
@@ -359,7 +359,7 @@ const AnimatedChatMockup = ({
                 ]}
               >
                 {isCoach && (
-                  <AiOrb size={20} />
+                  <RepBotAvatar size={20} />
                 )}
                 <View
                   style={[

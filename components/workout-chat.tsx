@@ -1,5 +1,5 @@
 import { ExerciseMediaThumbnail } from '@/components/ExerciseMedia'
-import { AiOrb } from '@/components/ai-orb'
+import { RepBotAvatar } from '@/components/rep-bot-avatar'
 import { FoodScannerModal } from '@/components/food-scanner'
 import { LiquidGlassSurface } from '@/components/liquid-glass-surface'
 import {
@@ -4636,7 +4636,7 @@ export function WorkoutChat({
                     {mode === 'fullscreen' && (
                       <View style={styles.welcomeSection}>
                         <View style={styles.coachWelcomeContainer}>
-                          <AiOrb size={120} />
+                          <RepBotAvatar size={120} />
                         </View>
                         <Text style={styles.welcomeDescription}>
                           Plan your next workout, dive into your stats, or talk

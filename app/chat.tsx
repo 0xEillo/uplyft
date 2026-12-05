@@ -1,4 +1,4 @@
-import { AiOrb } from '@/components/ai-orb'
+import { RepBotAvatar } from '@/components/rep-bot-avatar'
 import { BlurredHeader } from '@/components/blurred-header'
 import { LiquidGlassSurface } from '@/components/liquid-glass-surface'
 import { Paywall } from '@/components/paywall'
@@ -246,7 +246,7 @@ export default function ChatScreen() {
           blur. The fade zone below the header is long enough that the blur
           stays at full strength behind the title row and only fades out
           below it. */}
-      <BlurredHeader intensity={35} fadeExtension={72}>
+      <BlurredHeader intensity={22} fadeExtension={110} softEdge>
         <View
           style={styles.header}
           onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
@@ -275,7 +275,7 @@ export default function ChatScreen() {
             accessibilityRole="button"
             accessibilityLabel="Chat settings"
           >
-            <AiOrb size={44} />
+            <RepBotAvatar size={44} />
           </TouchableOpacity>
         </View>
       </BlurredHeader>

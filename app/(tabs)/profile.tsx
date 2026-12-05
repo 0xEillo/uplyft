@@ -11,6 +11,8 @@ import { useAnalytics } from '@/contexts/analytics-context'
 import { useAuth } from '@/contexts/auth-context'
 import { useProfile } from '@/contexts/profile-context'
 import { useScrollToTop } from '@/contexts/scroll-to-top-context'
+import { useFloatingTabBarInset } from '@/components/floating-tab-bar'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useBottomAccessoryVisibility } from '@/contexts/bottom-accessory-visibility-context'
 import { useTheme } from '@/contexts/theme-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
@@ -64,6 +66,8 @@ export default function ProfileScreen() {
   const { weightUnit } = useWeightUnits()
   const { registerScrollRef } = useScrollToTop()
   const bottomAccessoryVisibility = useBottomAccessoryVisibility()
+  const tabBarInset = useFloatingTabBarInset()
+  const insets = useSafeAreaInsets()
   const flatListRef = useRef<FlashListRef<WorkoutSessionWithDetails>>(null)
   const { level: userLevel, score: userScore, scoreDelta } = useUserLevel(
     user?.id,
@@ -652,8 +656,13 @@ export default function ProfileScreen() {
   const renderSeparator = viewMode === 'feed' ? FeedSeparator : undefined
   const getItemType = useCallback(() => viewMode, [viewMode])
   const contentContainerStyle = useMemo(
-    () => [styles.feedContent, viewMode === 'grid' && styles.gridContent],
-    [styles, viewMode],
+    () => [
+      styles.feedContent,
+      viewMode === 'grid' && styles.gridContent,
+      // contentInsetAdjustmentBehavior="automatic" already adds the bottom safe area.
+      { paddingBottom: tabBarInset - insets.bottom },
+    ],
+    [styles, viewMode, tabBarInset, insets.bottom],
   )
 
   return (
@@ -661,10 +670,7 @@ export default function ProfileScreen() {
       <BlurredHeader style={styles.navbarContainer}>
         <BaseNavbar
           leftContent={
-            <Text
-              style={[styles.headerTitle, { marginLeft: 6 }]}
-              numberOfLines={1}
-            >
+            <Text style={styles.headerTitle} numberOfLines={1}>
               {profile?.user_tag ? `@${profile.user_tag}` : 'Profile'}
             </Text>
           }
@@ -788,7 +794,6 @@ const createStyles = (
     feedContent: {
       flexGrow: 1,
       paddingTop: 0,
-      paddingBottom: 90,
     },
     profileHeader: {
       backgroundColor: colors.bg,
