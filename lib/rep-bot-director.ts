@@ -15,7 +15,11 @@ import { STATE_BY_ID, type StateId } from '@/lib/bloub/states'
  * public setters.
  */
 
-export type BotLiveliness = 'full' | 'subtle'
+/**
+ * `loading` skips the ambient show and spins the eyes round the sphere back to
+ * back, for loading screens.
+ */
+export type BotLiveliness = 'full' | 'subtle' | 'loading'
 
 type Activity =
   | { kind: 'glance' | 'doubleGlance' | 'mood' | 'spin' }
@@ -62,6 +66,7 @@ const POOLS: Record<BotLiveliness, Weighted[]> = {
     simple('mood', 45),
     state('wink', 10),
   ],
+  loading: [simple('spin', 1)],
 }
 
 /** Quiet time between beats, in seconds: long and uneven so it never feels on a loop. */
@@ -70,6 +75,8 @@ const REST_MAX = 14
 
 const NEUTRAL = EXPRESSION_BY_ID.get('neutre') ?? null
 const SPIN_TIME = 1.8
+/** One full turn of the loading spin; each turn eases in and out, so it reads as a whoosh. */
+const LOADING_SPIN_TIME = 1.25
 const LOOK_RELEASE = 0.7
 
 const between = (min: number, max: number) => min + Math.random() * (max - min)
@@ -137,6 +144,14 @@ export class RepBotDirector {
     const current = this.current
     if (current) {
       if (now >= this.endsAt) {
+        // Loading: chain the next turn straight on. A turn ends where it
+        // started, so there is no seam and no need to release the look.
+        if (this.liveliness === 'loading' && current.kind === 'spin') {
+          this.startedAt = now
+          this.endsAt = now + LOADING_SPIN_TIME
+          this.update(current, now)
+          return
+        }
         this.finish(now)
         this.nextAt = now + between(REST_MIN, REST_MAX)
         return
@@ -148,6 +163,14 @@ export class RepBotDirector {
     // Only the resting idle pose runs the ambient show; an explicit resting
     // state like `thinking` is left to play on its own.
     if (this.resting !== 'idle') return
+    if (this.liveliness === 'loading') {
+      this.current = { kind: 'spin' }
+      this.lastKind = 'spin'
+      this.spinDir = 1
+      this.startedAt = now
+      this.endsAt = now + LOADING_SPIN_TIME
+      return
+    }
     if (now >= this.nextAt) this.begin(now)
   }
 
@@ -205,7 +228,7 @@ export class RepBotDirector {
     } else if (activity.kind === 'spin') {
       // The eyes travel all the way round the sphere and land where they
       // started (-360deg is the same angle as 0).
-      const p = clamp((now - this.startedAt) / SPIN_TIME)
+      const p = clamp((now - this.startedAt) / (this.endsAt - this.startedAt))
       this.engine.setLook(
         {
           yaw: 0,
