@@ -192,6 +192,8 @@ export function getNotificationIcon(type: NotificationType): string {
     case 'proactive_coach_comeback':
     case 'proactive_coach_post_workout_followup':
       return 'chatbubble-ellipses'
+    case 'proactive_coach_workout_comment':
+      return 'chatbubble'
     default:
       return 'notifications'
   }

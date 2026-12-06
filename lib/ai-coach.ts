@@ -1,5 +1,5 @@
 /** Display name for the AI chat (header title, mockups, etc.). */
-export const AI_COACH_NAME = 'Rep AI'
+export const AI_COACH_NAME = 'Gym Bot'
 
 /**
  * Shared training guidelines text for workout generation prompts.

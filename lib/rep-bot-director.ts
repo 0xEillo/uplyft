@@ -7,7 +7,7 @@ import { clamp, easings } from '@/lib/bloub/math'
 import { STATE_BY_ID, type StateId } from '@/lib/bloub/states'
 
 /**
- * Keeps the Rep AI bot busy: strings together glances, moods, eye spins and
+ * Keeps Gym Bot busy: strings together glances, moods, eye spins and
  * shape flourishes with randomised timing so it never loops the same way twice.
  *
  * The Bloub engine is a pure function of time; this director is the only part

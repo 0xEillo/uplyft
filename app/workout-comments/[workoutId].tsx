@@ -1,15 +1,28 @@
 import { BaseNavbar, NavbarIsland } from '@/components/base-navbar'
+import { CoachCommentRow, CoachTypingRow } from '@/components/coach-comment-row'
 import { LiquidGlassSurface } from '@/components/liquid-glass-surface'
 import { AnalyticsEvents } from '@/constants/analytics-events'
 import { useAnalytics } from '@/contexts/analytics-context'
 import { useAuth } from '@/contexts/auth-context'
 import { useProfile } from '@/contexts/profile-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
+import { useWeightUnits } from '@/hooks/useWeightUnits'
+import {
+  CoachReplyError,
+  deleteCoachThread,
+  fetchCoachThread,
+  replyToCoach,
+} from '@/lib/api/workout-coach'
 import { database } from '@/lib/database'
 import { supabase } from '@/lib/supabase'
 import { formatTimeAgo } from '@/lib/utils/formatters'
+import { subscribeCoachThreadUpdates } from '@/lib/utils/coach-thread-updates'
 import { publishWorkoutSocialUpdate } from '@/lib/utils/workout-social-updates'
-import { Profile, WorkoutComment } from '@/types/database.types'
+import {
+  Profile,
+  WorkoutCoachMessage,
+  WorkoutComment,
+} from '@/types/database.types'
 import { Ionicons } from '@expo/vector-icons'
 import { useNavigation } from '@react-navigation/native'
 import {
@@ -48,6 +61,21 @@ interface CommentListItem {
   comment: CommentWithProfile
   depth: number
 }
+
+/**
+ * Rows in the list: Gym Bot's thread (pinned first), then the other
+ * comments.
+ */
+type ListItem =
+  | { type: 'comment'; key: string; item: CommentListItem }
+  | {
+      type: 'coach'
+      key: string
+      message: WorkoutCoachMessage
+      depth: 0 | 1
+      pending?: boolean
+    }
+  | { type: 'coach-typing'; key: string }
 
 interface ActiveMention {
   start: number
@@ -199,10 +227,59 @@ export default function WorkoutCommentsScreen() {
     null,
   )
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false)
+  const { weightUnit } = useWeightUnits()
+  const listRef = useRef<FlatList<ListItem>>(null)
+  // Gym Bot's thread on this workout (empty unless the coach commented).
+  const [coachMessages, setCoachMessages] = useState<WorkoutCoachMessage[]>([])
+  const [pendingCoachReply, setPendingCoachReply] =
+    useState<WorkoutCoachMessage | null>(null)
+  const [coachReplySelected, setIsCoachReplyActive] = useState(false)
+  const [coachThreadLoaded, setCoachThreadLoaded] = useState(false)
+  // Guests can only talk to the coach.
+  const isCoachReplyActive = coachReplySelected || isAnonymous
   const flattenedComments = useMemo(
     () => flattenComments(comments),
     [comments],
   )
+  const hasCoachThread = coachMessages.some((m) => m.role === 'coach')
+  // Anyone can read the coach's comments; only the workout owner replies.
+  const canReplyToCoach =
+    hasCoachThread && Boolean(user?.id) && coachMessages[0]?.user_id === user?.id
+  const listItems = useMemo<ListItem[]>(() => {
+    const items: ListItem[] = []
+    if (hasCoachThread) {
+      coachMessages.forEach((message, index) => {
+        items.push({
+          type: 'coach',
+          key: `coach-${message.id}`,
+          message,
+          depth: index === 0 ? 0 : 1,
+        })
+      })
+      if (pendingCoachReply) {
+        items.push({
+          type: 'coach',
+          key: `coach-${pendingCoachReply.id}`,
+          message: pendingCoachReply,
+          depth: 1,
+          pending: true,
+        })
+        items.push({ type: 'coach-typing', key: 'coach-typing' })
+      }
+    }
+    if (!isAnonymous) {
+      flattenedComments.forEach((item) => {
+        items.push({ type: 'comment', key: item.comment.id, item })
+      })
+    }
+    return items
+  }, [
+    coachMessages,
+    flattenedComments,
+    hasCoachThread,
+    isAnonymous,
+    pendingCoachReply,
+  ])
   const activeMention = useMemo(
     () => getActiveMention(commentText),
     [commentText],
@@ -224,16 +301,25 @@ export default function WorkoutCommentsScreen() {
 
   const styles = createStyles(colors)
 
-  // Block anonymous users from social features
+  // Guests can't use social comments, but they can read and reply to Gym Bot's
+  // comments on their own workout. Send them to sign up only when
+  // there's no coach thread here.
   useEffect(() => {
-    if (isAnonymous) {
+    if (isAnonymous && coachThreadLoaded && !hasCoachThread) {
       logNav('Anonymous user redirecting to create-account', {
         pathname,
         segments: segments.join('/'),
       })
       router.replace('/(auth)/create-account')
     }
-  }, [isAnonymous, pathname, router, segments])
+  }, [
+    coachThreadLoaded,
+    hasCoachThread,
+    isAnonymous,
+    pathname,
+    router,
+    segments,
+  ])
 
   useEffect(() => {
     logNav('Mounted comments screen', {
@@ -409,6 +495,36 @@ export default function WorkoutCommentsScreen() {
     fetchComments()
   }, [workoutId, user?.id])
 
+  // Gym Bot's thread: loaded alongside the comments and refreshed when a new
+  // coach comment lands while the screen is open.
+  useEffect(() => {
+    if (!workoutId || !user?.id) return
+    let isCancelled = false
+
+    const loadCoachThread = () => {
+      fetchCoachThread(workoutId)
+        .then((messages) => {
+          if (!isCancelled) setCoachMessages(messages)
+        })
+        .catch((error) => {
+          console.warn('Error fetching coach thread:', error)
+        })
+        .finally(() => {
+          if (!isCancelled) setCoachThreadLoaded(true)
+        })
+    }
+
+    loadCoachThread()
+    const unsubscribe = subscribeCoachThreadUpdates((updatedWorkoutId) => {
+      if (updatedWorkoutId === workoutId) loadCoachThread()
+    })
+
+    return () => {
+      isCancelled = true
+      unsubscribe()
+    }
+  }, [workoutId, user?.id])
+
   useEffect(() => {
     if (!user?.id) {
       setMentionableFollowers([])
@@ -455,8 +571,52 @@ export default function WorkoutCommentsScreen() {
     }
   }, [user?.id])
 
+  const handleStartCoachReply = useCallback(() => {
+    setReplyTarget(null)
+    setIsCoachReplyActive(true)
+    // Replies to the coach don't carry an @mention.
+    setCommentText((previousText) =>
+      previousText.replace(/^@[a-z0-9_]+\s*/i, ''),
+    )
+    requestAnimationFrame(() => {
+      inputRef.current?.focus()
+    })
+  }, [])
+
+  const handleCancelCoachReply = useCallback(() => {
+    setIsCoachReplyActive(false)
+  }, [])
+
+  const handleRemoveCoachThread = useCallback(() => {
+    if (!workoutId) return
+    Alert.alert(
+      "Remove Gym Bot's comment?",
+      'This deletes the coach comment and your replies to it.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            const previous = coachMessages
+            setCoachMessages([])
+            setIsCoachReplyActive(false)
+            try {
+              await deleteCoachThread(workoutId)
+            } catch (error) {
+              console.error('Error removing coach thread:', error)
+              setCoachMessages(previous)
+              Alert.alert('Error', "Couldn't remove the comment")
+            }
+          },
+        },
+      ],
+    )
+  }, [coachMessages, workoutId])
+
   const handleStartReply = useCallback((comment: CommentWithProfile) => {
     const mentionPrefix = `@${getReplyMentionTag(comment)}`
+    setIsCoachReplyActive(false)
     setReplyTarget(comment)
     setCommentText((previousText) => {
       const trimmed = previousText.trim()
@@ -565,7 +725,70 @@ export default function WorkoutCommentsScreen() {
     [user, likedCommentIds],
   )
 
+  const handlePostCoachReply = useCallback(async () => {
+    const content = commentText.trim()
+    if (!user || !workoutId || !content || isPosting) return
+
+    const optimistic: WorkoutCoachMessage = {
+      id: `pending-${Date.now()}`,
+      workout_id: workoutId,
+      user_id: user.id,
+      role: 'user',
+      content,
+      created_at: new Date().toISOString(),
+    }
+    setIsPosting(true)
+    setPendingCoachReply(optimistic)
+    setCommentText('')
+    setInputHeight(0)
+    trackEvent(AnalyticsEvents.WORKOUT_COACH_REPLY_SENT, {
+      workout_id: workoutId,
+    })
+    // Bring the typing indicator into view.
+    requestAnimationFrame(() => {
+      const index = coachMessages.length + 1
+      listRef.current?.scrollToIndex({ index, viewPosition: 1, animated: true })
+    })
+
+    try {
+      const { userMessage, coachMessage } = await replyToCoach({
+        workoutId,
+        content,
+        weightUnit,
+      })
+      setCoachMessages((previous) => [...previous, userMessage, coachMessage])
+    } catch (error) {
+      console.error('Error replying to coach:', error)
+      setCommentText((current) => current || content)
+      Alert.alert(
+        'Gym Bot',
+        error instanceof CoachReplyError
+          ? error.message
+          : "Gym Bot couldn't reply just now. Try again in a moment.",
+      )
+      // The reply may have been saved before the coach failed to answer.
+      fetchCoachThread(workoutId)
+        .then(setCoachMessages)
+        .catch(() => {})
+    } finally {
+      setPendingCoachReply(null)
+      setIsPosting(false)
+    }
+  }, [
+    coachMessages.length,
+    commentText,
+    isPosting,
+    trackEvent,
+    user,
+    weightUnit,
+    workoutId,
+  ])
+
   const handlePostComment = useCallback(async () => {
+    if (isCoachReplyActive) {
+      void handlePostCoachReply()
+      return
+    }
     if (!user || !workoutId || !commentText.trim() || isPosting) return
 
     let finalContent = commentText.trim()
@@ -624,7 +847,15 @@ export default function WorkoutCommentsScreen() {
     } finally {
       setIsPosting(false)
     }
-  }, [user, workoutId, commentText, isPosting, replyTarget])
+  }, [
+    user,
+    workoutId,
+    commentText,
+    isPosting,
+    replyTarget,
+    isCoachReplyActive,
+    handlePostCoachReply,
+  ])
 
   const renderComment = useCallback(
     ({ item }: { item: CommentListItem }) => {
@@ -706,6 +937,49 @@ export default function WorkoutCommentsScreen() {
       colors.textSecondary,
       handleStartReply,
       handleToggleCommentLike,
+    ],
+  )
+
+  const renderListItem = useCallback(
+    ({ item }: { item: ListItem }) => {
+      switch (item.type) {
+        case 'comment':
+          return renderComment({ item: item.item })
+        case 'coach':
+          return (
+            <CoachCommentRow
+              message={item.message}
+              depth={item.depth}
+              pending={item.pending}
+              owner={{
+                displayName: profile?.display_name,
+                avatarUrl: profile?.avatar_url,
+              }}
+              // Every reply continues the same conversation with the coach,
+              // so only its messages offer Reply.
+              onReply={
+                canReplyToCoach && item.message.role === 'coach'
+                  ? handleStartCoachReply
+                  : undefined
+              }
+              onLongPress={
+                canReplyToCoach && !item.pending
+                  ? handleRemoveCoachThread
+                  : undefined
+              }
+            />
+          )
+        case 'coach-typing':
+          return <CoachTypingRow />
+      }
+    },
+    [
+      canReplyToCoach,
+      handleRemoveCoachThread,
+      handleStartCoachReply,
+      profile?.avatar_url,
+      profile?.display_name,
+      renderComment,
     ],
   )
 
@@ -843,7 +1117,7 @@ export default function WorkoutCommentsScreen() {
   ])
 
   // Early return for anonymous users (after all hooks)
-  if (isAnonymous) return null
+  if (isAnonymous && !hasCoachThread) return null
 
   return (
     <View style={[styles.safeArea, { paddingTop: insets.top }]}>
@@ -880,13 +1154,17 @@ export default function WorkoutCommentsScreen() {
             </View>
           ) : (
             <FlatList
-              data={flattenedComments}
-              renderItem={renderComment}
-              keyExtractor={(item) => item.comment.id}
+              ref={listRef}
+              data={listItems}
+              renderItem={renderListItem}
+              keyExtractor={(item) => item.key}
               contentContainerStyle={styles.commentsList}
               ListEmptyComponent={renderEmptyState}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
+              onScrollToIndexFailed={() => {
+                listRef.current?.scrollToEnd({ animated: true })
+              }}
             />
           )}
 
@@ -900,7 +1178,27 @@ export default function WorkoutCommentsScreen() {
               },
             ]}
           >
-            {mentionSuggestions.length > 0 && (
+            {isCoachReplyActive && (
+              <View style={styles.replyBanner}>
+                <Text style={styles.replyBannerText} numberOfLines={1}>
+                  Replying to <Text style={styles.replyBannerName}>Gym Bot</Text>
+                </Text>
+                {!isAnonymous && (
+                  <TouchableOpacity
+                    onPress={handleCancelCoachReply}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    accessibilityLabel="Stop replying to Gym Bot"
+                  >
+                    <Ionicons
+                      name="close"
+                      size={16}
+                      color={colors.textSecondary}
+                    />
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+            {!isCoachReplyActive && mentionSuggestions.length > 0 && (
               <View style={styles.mentionSuggestionsContainer}>
                 {mentionSuggestions.map(renderMentionSuggestion)}
               </View>
@@ -918,7 +1216,11 @@ export default function WorkoutCommentsScreen() {
                         style={styles.inputField}
                         value={commentText}
                         onChangeText={handleCommentTextChange}
-                        placeholder="Add a comment..."
+                        placeholder={
+                          isCoachReplyActive
+                            ? 'Reply to Gym Bot...'
+                            : 'Add a comment...'
+                        }
                         placeholderTextColor={colors.textPlaceholder}
                         multiline
                         maxLength={500}
@@ -1069,6 +1371,23 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     },
     commentLikeCountActive: {
       color: colors.brandPrimary,
+    },
+    replyBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 6,
+      paddingBottom: 8,
+      gap: 8,
+    },
+    replyBannerText: {
+      flex: 1,
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    replyBannerName: {
+      fontWeight: '600',
+      color: colors.textPrimary,
     },
     emptyState: {
       flex: 1,

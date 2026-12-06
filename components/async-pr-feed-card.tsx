@@ -8,6 +8,12 @@ import {
   OwnershipError,
   type WorkoutCommentPreviewRow,
 } from '@/lib/database'
+import {
+  loadCoachNote,
+  peekCoachNote,
+  type CoachNote,
+} from '@/lib/utils/coach-note-previews'
+import { subscribeCoachThreadUpdates } from '@/lib/utils/coach-thread-updates'
 import { getShowWarmupSets } from '@/lib/utils/create-post-settings'
 import {
   loadFeedCommentPreviews,
@@ -133,6 +139,48 @@ export const AsyncPrFeedCard = memo(function AsyncPrFeedCard({
       isMounted = false
     }
   }, [workout.id, workout.isPending, commentCount, viewerId, hasKnownSocial])
+
+  // Gym Bot's comment, shown under the workout like any other comment.
+  const canHaveCoachNote = !workout.isPending
+  const [coachNoteState, setCoachNoteState] = useState<{
+    workoutId: string
+    note: CoachNote | null
+  }>(() => ({
+    workoutId: workout.id,
+    note: canHaveCoachNote ? peekCoachNote(workout.id) ?? null : null,
+  }))
+  const coachNote =
+    coachNoteState.workoutId === workout.id ? coachNoteState.note : null
+
+  useEffect(() => {
+    if (!canHaveCoachNote) return
+    let isCancelled = false
+    const load = () => {
+      loadCoachNote(workout.id).then((note) => {
+        if (!isCancelled) setCoachNoteState({ workoutId: workout.id, note })
+      })
+    }
+    load()
+    const unsubscribe = subscribeCoachThreadUpdates((updatedWorkoutId) => {
+      if (updatedWorkoutId === workout.id) load()
+    })
+    return () => {
+      isCancelled = true
+      unsubscribe()
+    }
+  }, [canHaveCoachNote, workout.id])
+
+  const coachNotePreview = useMemo(
+    () =>
+      coachNote
+        ? {
+            text: coachNote.comment.content,
+            timeAgo: formatTimeAgo(coachNote.comment.created_at),
+            replyCount: coachNote.replyCount,
+          }
+        : null,
+    [coachNote],
+  )
 
   const currentUserAsLiker = useMemo<Partial<Profile> | null>(() => {
     if (!user?.id) return null
@@ -426,13 +474,16 @@ export const AsyncPrFeedCard = memo(function AsyncPrFeedCard({
       isPending={isPending}
       isProcessingPending={isProcessingPending}
       likeCount={likeCount}
-      commentCount={commentCount}
+      commentCount={
+        commentCount + (coachNote ? 1 + coachNote.replyCount : 0)
+      }
       isLiked={isLiked}
       onLike={handleLike}
       onComment={handleComment}
       isFirst={isFirst}
       recentLikers={recentLikers}
       comments={commentPreviews}
+      coachNote={coachNotePreview}
       currentUserAvatar={profile?.avatar_url}
       recordHighlights={recordHighlights}
       onRecordsRequested={

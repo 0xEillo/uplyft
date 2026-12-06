@@ -215,7 +215,7 @@ function WorkoutPillContent({
       >
         <View style={pillStyles.sideSlot}>
           {isLive ? (
-            <Ionicons name="chevron-up" size={22} color={textPrimary} />
+            <Ionicons name="chevron-up" size={19} color={textPrimary} />
           ) : null}
         </View>
 
@@ -251,7 +251,7 @@ function WorkoutPillContent({
             pressed && { opacity: 0.6 },
           ]}
         >
-          <Ionicons name="trash-outline" size={21} color="#ff5a5f" />
+          <Ionicons name="trash-outline" size={19} color="#ff5a5f" />
         </Pressable>
       ) : null}
     </View>
@@ -267,10 +267,10 @@ const pillStyles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: 6,
   },
   sideSlot: {
-    width: 44,
+    width: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -282,12 +282,12 @@ const pillStyles = StyleSheet.create({
     gap: 9,
   },
   liveDot: {
-    width: 9,
-    height: 9,
+    width: 8,
+    height: 8,
     borderRadius: 999,
   },
   title: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '500',
     letterSpacing: -0.2,
   },
@@ -297,10 +297,10 @@ const pillStyles = StyleSheet.create({
   },
   trailingHit: {
     position: 'absolute',
-    right: 10,
+    right: 6,
     top: 0,
     bottom: 0,
-    width: 44,
+    width: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },

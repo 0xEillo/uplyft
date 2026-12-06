@@ -44,6 +44,7 @@ import type {
 
 import { ExerciseMediaThumbnail } from './ExerciseMedia'
 import { PostWorkoutCelebration } from '@/components/post-workout-celebration'
+import { RepBotAvatar } from '@/components/rep-bot-avatar'
 
 const PREVIEW_LIMIT = 5
 const SKELETON_ROW_WIDTHS = [60, 80, 70, 75, 65]
@@ -102,6 +103,13 @@ export interface CommentPreview {
   isLiked?: boolean
 }
 
+/** Gym Bot's comment on the workout. */
+export interface CoachNotePreview {
+  text: string
+  timeAgo: string
+  replyCount: number
+}
+
 export interface FeedCardProps {
   userName: string
   userAvatar: string
@@ -135,6 +143,7 @@ export interface FeedCardProps {
   onRoutinePress?: () => void
   recentLikers?: Partial<Profile>[]
   comments?: CommentPreview[]
+  coachNote?: CoachNotePreview | null
   currentUserAvatar?: string | null
   // Records page (only shown when stats.records > 0)
   recordHighlights?: WorkoutRecordHighlightsState
@@ -177,6 +186,7 @@ export const FeedCard = memo(function FeedCard({
   onRoutinePress,
   recentLikers = [],
   comments = [],
+  coachNote = null,
   currentUserAvatar,
   recordHighlights,
   onRecordsRequested,
@@ -1180,9 +1190,35 @@ export const FeedCard = memo(function FeedCard({
           )}
 
           {/* Comments Section */}
-          {comments.length > 0 && (
+          {(comments.length > 0 || coachNote) && (
             <>
               <View style={styles.commentsListContainer}>
+                {coachNote && (
+                  <TouchableOpacity
+                    style={styles.commentPreviewContainer}
+                    onPress={onComment}
+                    activeOpacity={0.7}
+                    accessibilityLabel="Open Gym Bot's comment"
+                  >
+                    <RepBotAvatar size={24} />
+                    <View style={styles.commentContent}>
+                      <View style={styles.commentHeader}>
+                        <Text style={styles.commentUsername}>Gym Bot</Text>
+                        <Text style={styles.commentTime}>{coachNote.timeAgo}</Text>
+                      </View>
+                      <Text style={styles.commentText} numberOfLines={3}>
+                        {coachNote.text}
+                      </Text>
+                      {coachNote.replyCount > 0 && (
+                        <Text style={styles.coachReplies}>
+                          {coachNote.replyCount === 1
+                            ? 'View 1 reply'
+                            : `View ${coachNote.replyCount} replies`}
+                        </Text>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                )}
                 {comments.map((comment) => {
                   const commentLikeCount = comment.likeCount ?? 0
                   const commentIsLiked = comment.isLiked ?? false
@@ -1893,6 +1929,12 @@ function createStyles(
       fontSize: 13,
       color: colors.textPrimary,
       lineHeight: 18,
+    },
+    coachReplies: {
+      marginTop: 4,
+      fontSize: 12,
+      fontWeight: '500',
+      color: colors.textSecondary,
     },
     commentLikeButton: {
       flexDirection: 'row',

@@ -1,5 +1,6 @@
 import { database } from '@/lib/database'
 import { supabase } from '@/lib/supabase'
+import { publishCoachThreadUpdate } from '@/lib/utils/coach-thread-updates'
 import type { NotificationWithProfiles } from '@/types/database.types'
 import * as Notifications from 'expo-notifications'
 import React, {
@@ -160,7 +161,13 @@ export function NotificationProvider({
           table: 'notifications',
           filter: `recipient_id=eq.${userId}`,
         },
-        () => {
+        (payload) => {
+          const row = payload.new as
+            | { type?: string; workout_id?: string | null }
+            | undefined
+          if (row?.type === 'proactive_coach_workout_comment' && row.workout_id) {
+            publishCoachThreadUpdate(row.workout_id)
+          }
           scheduleReload()
         }
       )

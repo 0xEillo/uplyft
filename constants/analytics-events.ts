@@ -166,6 +166,7 @@ export const AnalyticsEvents = {
   WORKOUT_CALENDAR_VIEWED: 'Workout Calendar Viewed',
   WORKOUT_DETAIL_VIEWED: 'Workout Detail Viewed',
   WORKOUT_COMMENTS_VIEWED: 'Workout Comments Viewed',
+  WORKOUT_COACH_REPLY_SENT: 'Workout Coach Reply Sent',
   EDIT_WORKOUT_VIEWED: 'Edit Workout Viewed',
   EDIT_PROFILE_VIEWED: 'Edit Profile Viewed',
   INVITE_FRIENDS_VIEWED: 'Invite Friends Viewed',
@@ -628,6 +629,7 @@ export type EventPropertiesMap = {
   [AnalyticsEvents.WORKOUT_CALENDAR_VIEWED]: BaseEventProperties
   [AnalyticsEvents.WORKOUT_DETAIL_VIEWED]: BaseEventProperties
   [AnalyticsEvents.WORKOUT_COMMENTS_VIEWED]: BaseEventProperties
+  [AnalyticsEvents.WORKOUT_COACH_REPLY_SENT]: BaseEventProperties
   [AnalyticsEvents.EDIT_WORKOUT_VIEWED]: BaseEventProperties
   [AnalyticsEvents.EDIT_PROFILE_VIEWED]: BaseEventProperties
   [AnalyticsEvents.INVITE_FRIENDS_VIEWED]: BaseEventProperties

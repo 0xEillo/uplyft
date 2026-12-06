@@ -283,7 +283,7 @@ export default function ChatScreen() {
       <Paywall
         visible={paywallVisible}
         onClose={handlePaywallClose}
-        title="Keep chatting with Rep AI"
+        title="Keep chatting with Gym Bot"
         feature="ai_chat"
       />
     </View>

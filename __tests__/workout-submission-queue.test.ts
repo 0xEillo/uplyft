@@ -20,6 +20,10 @@ import {
 } from '../lib/utils/workout-draft'
 import type { WorkoutComposerSession } from '../lib/utils/workout-composer-session'
 
+jest.mock('@/lib/api/workout-coach', () => ({
+  watchForCoachComment: jest.fn(() => () => {}),
+}))
+
 jest.mock('@/lib/api/post-workout', () => ({
   postWorkout: jest.fn(),
 }))

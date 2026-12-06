@@ -346,6 +346,17 @@ export interface WorkoutComment {
   updated_at: string
 }
 
+/** A message in Rep AI's comment thread on a workout. */
+export interface WorkoutCoachMessage {
+  id: string
+  workout_id: string
+  /** The workout owner, the only person who can reply to the coach. */
+  user_id: string
+  role: 'coach' | 'user'
+  content: string
+  created_at: string
+}
+
 export interface WorkoutCommentLike {
   comment_id: string
   user_id: string
@@ -415,6 +426,7 @@ export type NotificationType =
   | 'proactive_coach_missed_workout'
   | 'proactive_coach_comeback'
   | 'proactive_coach_post_workout_followup'
+  | 'proactive_coach_workout_comment'
 
 export interface Notification {
   id: string

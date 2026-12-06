@@ -144,7 +144,7 @@ export default function ChatSettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>AI Context</Text>
           <Text style={styles.sectionDescription}>
-            Anything Rep AI should know — injuries, preferences, goals, etc.
+            Anything Gym Bot should know — injuries, preferences, goals, etc.
           </Text>
           <TextInput
             style={styles.contextInput}
@@ -168,7 +168,7 @@ export default function ChatSettingsScreen() {
             <View style={styles.toggleCopy}>
               <Text style={styles.toggleTitle}>Proactive check-ins</Text>
               <Text style={styles.sectionDescription}>
-                Let Rep AI start the chat around training moments.
+                Let Gym Bot start the chat around training moments.
               </Text>
             </View>
             <Switch

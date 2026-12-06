@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto'
 
 import { isApiError } from '@/lib/api/errors'
 import { postWorkout, type WorkoutResponse } from '@/lib/api/post-workout'
+import { watchForCoachComment } from '@/lib/api/workout-coach'
 import { database } from '@/lib/database'
 import { uploadWorkoutImage } from '@/lib/utils/image-upload'
 import {
@@ -443,6 +444,9 @@ export async function processPendingWorkoutSubmission(
     }
 
     await clearPendingArtifacts()
+
+    // Rep AI reviews the workout server side; surface its comment when it lands.
+    watchForCoachComment(response.createdWorkout.id)
 
     safeCapture('Workout Pending Processed', {
       userId: pending.userId,

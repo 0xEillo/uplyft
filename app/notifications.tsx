@@ -1,6 +1,7 @@
 import { BaseNavbar, NavbarIsland } from '@/components/base-navbar'
 import { BlurredHeader } from '@/components/blurred-header'
 import { EmptyState } from '@/components/EmptyState'
+import { RepBotAvatar } from '@/components/rep-bot-avatar'
 import { AnalyticsEvents } from '@/constants/analytics-events'
 import { Layout } from '@/constants/theme'
 import { useAnalytics } from '@/contexts/analytics-context'
@@ -332,7 +333,9 @@ const NotificationRow = memo(function NotificationRow({
     >
       {/* Actor avatars or system icon */}
       <View style={styles.avatarsContainer}>
-        {isSystemNotification || notification.actorProfiles.length === 0 ? (
+        {notification.type.startsWith('proactive_coach_') ? (
+          <RepBotAvatar size={32} liveliness="subtle" />
+        ) : isSystemNotification || notification.actorProfiles.length === 0 ? (
           <View style={[styles.avatar, styles.avatarPlaceholder]}>
             <Ionicons
               name={getNotificationIcon(notification.type) as any}

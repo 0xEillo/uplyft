@@ -22,7 +22,7 @@ import { buildUserContextSummary } from '../chat/user-context.ts'
 // There is a single AI persona now. `coach_id` is still a required column on
 // proactive_coach_messages, so record a fixed id.
 const AI_COACH_ID = 'rep_ai'
-const AI_COACH_NAME = 'Rep AI'
+const AI_COACH_NAME = 'Gym Bot'
 
 type ProactiveTriggerType =
   | 'workout_day_morning'

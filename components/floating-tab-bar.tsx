@@ -14,10 +14,10 @@ import React, { useRef, type ReactNode } from 'react'
 import { Animated, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-const PILL_HEIGHT = 54
+const PILL_HEIGHT = 44
 const PILL_GAP = 12
 const ROW_HEIGHT = 44
-const SIDE_GUTTER = 18
+const SIDE_GUTTER = 20
 const ICON_SIZE = 25
 
 type TabConfig = {
@@ -151,25 +151,7 @@ export function FloatingTabBar({
           },
         ]}
       >
-        <LiquidGlassSurface
-          style={[
-            styles.pill,
-            {
-              borderColor: isDark
-                ? 'rgba(255,255,255,0.14)'
-                : 'rgba(0,0,0,0.06)',
-            },
-          ]}
-          fallbackStyle={{
-            backgroundColor: isDark
-              ? 'rgba(38,38,40,0.94)'
-              : 'rgba(255,255,255,0.96)',
-          }}
-          tintColor={
-            isDark ? 'rgba(72,72,76,0.5)' : 'rgba(255,255,255,0.4)'
-          }
-          isInteractive
-        >
+        <LiquidGlassSurface style={styles.pill} isInteractive>
           {pill}
         </LiquidGlassSurface>
       </Animated.View>
@@ -217,7 +199,7 @@ export function FloatingTabBar({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Open Rep AI chat"
+          accessibilityLabel="Open Gym Bot chat"
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
               () => {},
@@ -264,15 +246,10 @@ const styles = StyleSheet.create({
     left: SIDE_GUTTER,
     right: SIDE_GUTTER,
     height: PILL_HEIGHT,
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
   },
   pill: {
     flex: 1,
     borderRadius: PILL_HEIGHT / 2,
-    borderWidth: StyleSheet.hairlineWidth,
   },
   row: {
     position: 'absolute',

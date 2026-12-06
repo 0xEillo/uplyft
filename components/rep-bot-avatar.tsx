@@ -104,7 +104,7 @@ type RepBotAvatarProps = {
 }
 
 /**
- * Rep AI's avatar: a soft blob with cut-out eyes that blinks, looks around,
+ * Gym Bot's avatar (the AI coach): a soft blob with cut-out eyes that blinks, looks around,
  * changes mood and morphs between expressive states. Geometry comes from the
  * vendored Bloub engine (`lib/bloub`), the never-twice-the-same choreography
  * from `RepBotDirector`; this file only renders frames with react-native-svg,

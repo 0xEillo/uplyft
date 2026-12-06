@@ -25,6 +25,8 @@ const PROACTIVE_COACH_TYPES = new Set([
   'proactive_coach_post_workout_followup',
 ])
 
+const COACH_COMMENT_TYPE = 'proactive_coach_workout_comment'
+
 const COMMENT_TYPES = new Set([
   'workout_comment',
   'workout_comment_reply',
@@ -77,6 +79,14 @@ export function resolveNotificationRoute(
     notification.metadata && typeof notification.metadata.route === 'string'
       ? notification.metadata.route
       : null
+
+  if (notification.type === COACH_COMMENT_TYPE && notification.workout_id) {
+    return workoutHref(
+      '/workout-comments/[workoutId]',
+      notification.workout_id,
+      returnTo,
+    )
+  }
 
   if (metadataRoute) {
     return normalizeRoute(metadataRoute)
