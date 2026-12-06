@@ -143,7 +143,9 @@ function TabLayoutContent() {
             pill={
               <TimedAccessoryAction
                 textPrimary={colors.textPrimary}
-                textSecondary={colors.textSecondary}
+                // In dark mode the idle "Start workout" label uses the primary
+                // text colour so the main action doesn't look disabled.
+                textSecondary={isDark ? colors.textPrimary : colors.textSecondary}
                 accentColor={colors.statusSuccess}
                 onOpen={handleOpenCreatePost}
                 onDiscard={handleDiscardWorkoutProgress}
