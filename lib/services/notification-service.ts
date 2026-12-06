@@ -28,7 +28,7 @@ export async function scheduleTrialExpirationNotification(
       content: {
         title: 'Your trial ends tomorrow',
         body:
-          'Your 7-day free trial of Rep AI ends in 24 hours. Continue tracking your fitness journey!',
+          'Your 7-day free trial of Gym Bot ends in 24 hours. Continue tracking your fitness journey!',
         data: {
           type: 'trial_reminder',
           userId,

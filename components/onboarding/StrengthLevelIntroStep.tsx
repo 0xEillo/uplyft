@@ -1058,7 +1058,7 @@ export function StrengthLevelIntroStep({
                     marginBottom: 20,
                     lineHeight: 30
                 }}>
-                    Rep AI was made for{'\n'}people like you
+                    Gym Bot was made for{'\n'}people like you
                 </Text>
 
                 <View style={{ flexDirection: 'row', marginBottom: 12, height: 76, alignItems: 'center', justifyContent: 'center' }}>
@@ -1083,7 +1083,7 @@ export function StrengthLevelIntroStep({
                     ))}
                 </View>
                 <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textPrimary }}>
-                    Join others training with Rep AI
+                    Join others training with Gym Bot
                 </Text>
             </View>
 

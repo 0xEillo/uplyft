@@ -247,8 +247,8 @@ export function useAudioTranscription(options: UseAudioTranscriptionOptions = {}
           Alert.alert(
             'Microphone Access Needed',
             Platform.select({
-              ios: 'To record audio, please enable microphone access in Settings > Rep AI > Microphone.',
-              android: 'To record audio, please enable microphone access in Settings > Apps > Rep AI > Permissions.',
+              ios: 'To record audio, please enable microphone access in Settings > Gym Bot > Microphone.',
+              android: 'To record audio, please enable microphone access in Settings > Apps > Gym Bot > Permissions.',
             }),
             [
               { text: 'Cancel', style: 'cancel' },
@@ -267,7 +267,7 @@ export function useAudioTranscription(options: UseAudioTranscriptionOptions = {}
           // User just denied - offer to open settings
           Alert.alert(
             'Microphone Permission Required',
-            'Rep AI needs microphone access to record your workout notes. You can enable this in your device settings.',
+            'Gym Bot needs microphone access to record your workout notes. You can enable this in your device settings.',
             [
               { text: 'Not Now', style: 'cancel' },
               {

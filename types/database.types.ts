@@ -346,7 +346,7 @@ export interface WorkoutComment {
   updated_at: string
 }
 
-/** A message in Rep AI's comment thread on a workout. */
+/** A message in Gym Bot's comment thread on a workout. */
 export interface WorkoutCoachMessage {
   id: string
   workout_id: string

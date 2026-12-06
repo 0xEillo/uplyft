@@ -202,7 +202,7 @@ import os.log
           ?? defaultPadding
       )
 
-      let displayTitle = contentState.title.isEmpty ? "Rep AI" : contentState.title
+      let displayTitle = contentState.title.isEmpty ? "Gym Bot" : contentState.title
       let titleColor = attributes.titleColor.map { Color(hex: $0) } ?? Color.white
       let subtitleColor = attributes.subtitleColor.map { Color(hex: $0) } ?? Color.white.opacity(0.7)
       let baseBackground = attributes.backgroundColor.map { Color(hex: $0) } ?? Color(hex: "0B1C1A")

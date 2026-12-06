@@ -119,9 +119,9 @@ export function LiveActivityProvider({
         )
       }
 
-      // subtitle format: "0:00 • Rep AI" - Swift extracts timer before " • "
+      // subtitle format: "0:00 • Gym Bot" - Swift extracts timer before " • "
       const state = {
-        title: 'Rep AI',
+        title: 'Gym Bot',
         subtitle: '0:00',
         dynamicIslandImageName: 'bicep',
       }
@@ -237,7 +237,7 @@ export function LiveActivityProvider({
         const subtitle = formattedTime
 
         const updateState = {
-          title: 'Rep AI',
+          title: 'Gym Bot',
           subtitle,
           dynamicIslandImageName: 'bicep',
         }
@@ -301,7 +301,7 @@ export function LiveActivityProvider({
 
     try {
       const stopState = {
-        title: 'Rep AI',
+        title: 'Gym Bot',
         subtitle: 'Complete! 💪',
       }
       logState('stopActivity', stopState)
@@ -336,7 +336,7 @@ export function LiveActivityProvider({
         }
         try {
           stopActivity(activityIdRef.current, {
-            title: 'Rep AI',
+            title: 'Gym Bot',
             subtitle: 'Session Ended',
           })
           if (DEBUG_LOGS) console.log('[LiveActivity] ✅ Cleanup stopActivity called')

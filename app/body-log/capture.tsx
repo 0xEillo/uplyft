@@ -60,8 +60,8 @@ export default function BodyLogCaptureScreen() {
         Alert.alert(
           'Camera Access Needed',
           Platform.select({
-            ios: 'To take body scan photos, please enable camera access in Settings > Rep AI > Camera.',
-            android: 'To take body scan photos, please enable camera access in Settings > Apps > Rep AI > Permissions.',
+            ios: 'To take body scan photos, please enable camera access in Settings > Gym Bot > Camera.',
+            android: 'To take body scan photos, please enable camera access in Settings > Apps > Gym Bot > Permissions.',
           }),
           [
             { text: 'Cancel', style: 'cancel' },
@@ -80,7 +80,7 @@ export default function BodyLogCaptureScreen() {
       if (!permissionResult.granted) {
         Alert.alert(
           'Camera Permission Required',
-          'Rep AI needs camera access to take body scan photos. You can enable this in your device settings.',
+          'Gym Bot needs camera access to take body scan photos. You can enable this in your device settings.',
           [
             { text: 'Not Now', style: 'cancel' },
             {

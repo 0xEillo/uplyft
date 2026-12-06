@@ -89,9 +89,9 @@ export const InviteFriendsPrompt = memo(function InviteFriendsPrompt({
         </View>
       </View>
 
-      <Text style={styles.title}>Rep AI is more fun with your gym friends</Text>
+      <Text style={styles.title}>Gym Bot is more fun with your gym friends</Text>
       <Text style={styles.description}>
-        Invite and connect with your friends on Rep AI! A little friendly
+        Invite and connect with your friends on Gym Bot! A little friendly
         competition never hurts 😉
       </Text>
 

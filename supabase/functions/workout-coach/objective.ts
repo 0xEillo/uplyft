@@ -395,7 +395,7 @@ function displayName(name: string) {
 // The judgement call (model)
 // ---------------------------------------------------------------------------
 
-const OBJECTIVE_PROMPT = `You are Gym Bot, the AI training coach in the Rep AI gym app.
+const OBJECTIVE_PROMPT = `You are Gym Bot, the AI training coach in the Gym Bot gym app.
 Pick ONE objective for the user's next session: their main lift and a target for it.
 
 1. Pick the lift. Prefer the big lift they care about most: usually a compound

@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useThemedColors } from '@/hooks/useThemedColors'
 
-// Supported scanner modes inline with Rep AI
+// Supported scanner modes inline with Gym Bot
 export type ScannerMode = 'scan_food' | 'barcode' | 'food_label'
 
 interface FoodScannerProps {
@@ -223,7 +223,7 @@ export function FoodScannerModal({
                   color={colors.overlayText}
                   style={{ marginRight: 6 }}
                 />
-                <Text style={styles.logoText}>Rep AI</Text>
+                <Text style={styles.logoText}>Gym Bot</Text>
               </View>
 
               <TouchableOpacity onPress={onClose} style={styles.iconButton}>

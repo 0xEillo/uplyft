@@ -156,12 +156,12 @@ export function useWorkoutShare(): UseWorkoutShareResult {
         }
 
         // Share the image with message and link
-        const shareMessage = `Check out my workout on Rep AI! ${APP_BASE_URL}`
+        const shareMessage = `Check out my workout on Gym Bot! ${APP_BASE_URL}`
 
         const shareOptions = {
           url: Platform.OS === 'ios' ? uri : `file://${uri}`,
           message: shareMessage,
-          title: 'My Workout - Rep AI',
+          title: 'My Workout - Gym Bot',
         }
 
         const result = await Share.share(shareOptions)
@@ -314,11 +314,11 @@ export function useWorkoutShare(): UseWorkoutShareResult {
 
         if (!canOpen) {
           // Fallback to regular share if Instagram not installed
-          const shareMessage = `Check out my workout on Rep AI! ${APP_BASE_URL}`
+          const shareMessage = `Check out my workout on Gym Bot! ${APP_BASE_URL}`
           const shareOptions = {
             url: Platform.OS === 'ios' ? uri : `file://${uri}`,
             message: shareMessage,
-            title: 'My Workout - Rep AI',
+            title: 'My Workout - Gym Bot',
           }
           await Share.share(shareOptions)
         } else {
@@ -470,11 +470,11 @@ export function useWorkoutShare(): UseWorkoutShareResult {
 
           if (!canOpen) {
             // Fallback to regular share
-            const shareMessage = `Check out my workout on Rep AI! ${APP_BASE_URL}`
+            const shareMessage = `Check out my workout on Gym Bot! ${APP_BASE_URL}`
             const shareOptions = {
               url: Platform.OS === 'ios' ? uri : `file://${uri}`,
               message: shareMessage,
-              title: 'My Workout - Rep AI',
+              title: 'My Workout - Gym Bot',
             }
             await Share.share(shareOptions)
           } else {
@@ -550,11 +550,11 @@ export function useWorkoutShare(): UseWorkoutShareResult {
             )
           } else {
             // Fallback to React Native Share if expo-sharing is not available
-            const shareMessage = `Check out my workout on Rep AI! ${APP_BASE_URL}`
+            const shareMessage = `Check out my workout on Gym Bot! ${APP_BASE_URL}`
             const shareOptions = {
               url: Platform.OS === 'ios' ? uri : `file://${uri}`,
               message: shareMessage,
-              title: 'My Workout - Rep AI',
+              title: 'My Workout - Gym Bot',
             }
 
             const result = await Share.share(shareOptions)

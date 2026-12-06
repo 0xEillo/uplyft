@@ -446,7 +446,7 @@ export async function processPendingWorkoutSubmission(
 
     await clearPendingArtifacts()
 
-    // Rep AI reviews the workout server side; surface its comment when it lands.
+    // Gym Bot reviews the workout server side; surface its comment when it lands.
     watchForCoachComment(response.createdWorkout.id)
     // It also moves Gym Bot's next-session objective on.
     watchForNextObjective(pending.userId, response.createdWorkout.id)

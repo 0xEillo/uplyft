@@ -11,7 +11,7 @@ export const CHAT_MODEL = 'deepseek/deepseek-v4.1-flash-1017'
 export const openrouter = createOpenRouter({
   apiKey: Deno.env.get('OPENROUTER_API_KEY'),
   compatibility: 'strict',
-  appName: 'Rep AI',
+  appName: 'Gym Bot',
 })
 
 /**

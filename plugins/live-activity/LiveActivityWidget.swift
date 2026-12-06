@@ -48,7 +48,7 @@ struct LiveActivityAttributes: ActivityAttributes {
   }
 }
 
-// Helper to extract just the timer part from subtitle like "0:30 • Rep AI" -> "0:30"
+// Helper to extract just the timer part from subtitle like "0:30 • Gym Bot" -> "0:30"
 private func extractTimer(from subtitle: String?) -> String {
   let _ = logger.info("[LA] extractTimer called with subtitle=\(subtitle ?? "nil", privacy: .public)")
   

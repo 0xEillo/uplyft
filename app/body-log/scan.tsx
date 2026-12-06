@@ -119,8 +119,8 @@ export default function BodyScanFlowScreen() {
       Alert.alert(
         'Camera Access Needed',
         Platform.select({
-          ios: 'To take body scan photos, enable camera in Settings > Rep AI > Camera.',
-          android: 'Enable camera in Settings > Apps > Rep AI > Permissions.',
+          ios: 'To take body scan photos, enable camera in Settings > Gym Bot > Camera.',
+          android: 'Enable camera in Settings > Apps > Gym Bot > Permissions.',
         }),
         [
           { text: 'Cancel', style: 'cancel' },

@@ -427,7 +427,7 @@ export function Paywall({
                 ))}
               </View>
               <Text style={styles.reviewText}>
-                &quot;Rep AI is the best workout tracker I have tried and the only one I actually stick to.&quot;
+                &quot;Gym Bot is the best workout tracker I have tried and the only one I actually stick to.&quot;
               </Text>
               <View style={styles.authorContainer}>
                 <Text style={styles.reviewAuthor}>Matt J.</Text>

@@ -227,7 +227,7 @@ export default function InviteProfileScreen() {
   }
 
   const primaryLabel = (() => {
-    if (!inviteId) return 'Open Rep AI'
+    if (!inviteId) return 'Open Gym Bot'
     if (!user) return 'Sign up to continue'
     if (isAnonymous) return 'Create account to continue'
     if (user.id === inviteId) return 'Open your profile'
@@ -267,7 +267,7 @@ export default function InviteProfileScreen() {
             <Text style={styles.title}>{profile.display_name}</Text>
             <Text style={styles.tag}>@{profile.user_tag}</Text>
             <Text style={styles.subtitle}>
-              Follow {profile.display_name.split(' ')[0] || 'them'} on Rep AI to
+              Follow {profile.display_name.split(' ')[0] || 'them'} on Gym Bot to
               see workouts, progress, and activity.
             </Text>
 

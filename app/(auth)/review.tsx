@@ -177,7 +177,7 @@ export default function ReviewScreen() {
               },
             ]}
           >
-            Thank you for joining Rep AI!
+            Thank you for joining Gym Bot!
           </Animated.Text>
 
           {/* Subtext */}

@@ -623,9 +623,9 @@ const ProcessingStepContent = ({
     {
       id: 1,
       name: 'Mike T.',
-      time: '6 months training with Rep AI',
+      time: '6 months training with Gym Bot',
       text:
-        "I've seen more progress in the last 6 months with Rep AI than I did in the previous 2 years on my own. The tailored workouts are exactly what I needed.",
+        "I've seen more progress in the last 6 months with Gym Bot than I did in the previous 2 years on my own. The tailored workouts are exactly what I needed.",
       rating: 5,
       avatar:
         'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?auto=format&fit=facearea&facepad=2&w=300&h=300&q=80',
@@ -633,7 +633,7 @@ const ProcessingStepContent = ({
     {
       id: 2,
       name: 'Sarah L.',
-      time: '3 months training with Rep AI',
+      time: '3 months training with Gym Bot',
       text:
         'Finally an app that actually adapts to my progress! Down 12lbs and feeling stronger than ever. The AI coach feels like having a real trainer in my pocket.',
       rating: 5,
@@ -643,7 +643,7 @@ const ProcessingStepContent = ({
     {
       id: 3,
       name: 'David R.',
-      time: '1 year training with Rep AI',
+      time: '1 year training with Gym Bot',
       text:
         "The workout variety is insane and the UI is so sleek. Best fitness investment I've made this year. I actually look forward to my sessions now!",
       rating: 5,
@@ -653,7 +653,7 @@ const ProcessingStepContent = ({
     {
       id: 4,
       name: 'Jessica M.',
-      time: '4 months training with Rep AI',
+      time: '4 months training with Gym Bot',
       text:
         "The AI coaching is a game changer for my busy schedule. I don't have to think about what to do next, I just follow the plan and get results!",
       rating: 5,
@@ -1608,31 +1608,31 @@ export default function OnboardingScreen() {
           gain_strength: {
             title: 'Building strength is the best investment you can make.',
             stat: '15%',
-            statLabel: 'average strength increase for Rep AI users in 8 weeks',
+            statLabel: 'average strength increase for Gym Bot users in 8 weeks',
             color: GOAL_COLORS.gain_strength,
           },
           build_muscle: {
             title: "There's no better time to build lean muscle.",
             stat: '3.2 lbs',
-            statLabel: 'average muscle gain for Rep AI users in 12 weeks',
+            statLabel: 'average muscle gain for Gym Bot users in 12 weeks',
             color: GOAL_COLORS.build_muscle,
           },
           lose_fat: {
             title: "Let's get you lean and feeling amazing.",
             stat: '8 lbs',
-            statLabel: 'average fat loss for Rep AI users in 8 weeks',
+            statLabel: 'average fat loss for Gym Bot users in 8 weeks',
             color: GOAL_COLORS.lose_fat,
           },
           improve_cardio: {
             title: 'Heart health is the ultimate engine.',
             stat: '22%',
-            statLabel: 'average endurance boost for Rep AI users in 6 weeks',
+            statLabel: 'average endurance boost for Gym Bot users in 6 weeks',
             color: GOAL_COLORS.improve_cardio,
           },
           general_fitness: {
             title: 'A solid fitness routine changes everything.',
             stat: '3×',
-            statLabel: 'more consistent training for Rep AI users',
+            statLabel: 'more consistent training for Gym Bot users',
             color: GOAL_COLORS.general_fitness,
           },
         }

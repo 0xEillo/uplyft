@@ -659,7 +659,7 @@ export default function BodyLogDetailScreen() {
       if (status !== 'granted') {
         Alert.alert(
           'Camera Permission',
-          'Rep AI needs camera access to take photos. You can enable this in your device settings.',
+          'Gym Bot needs camera access to take photos. You can enable this in your device settings.',
           [{ text: 'OK' }],
         )
         return
@@ -697,7 +697,7 @@ export default function BodyLogDetailScreen() {
       if (status !== 'granted') {
         Alert.alert(
           'Photo Library Permission',
-          'Rep AI needs photo library access to select photos. You can enable this in your device settings.',
+          'Gym Bot needs photo library access to select photos. You can enable this in your device settings.',
           [{ text: 'OK' }],
         )
         return

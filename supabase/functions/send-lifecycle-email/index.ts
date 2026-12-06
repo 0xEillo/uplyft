@@ -55,7 +55,7 @@ type PreparedEmail = {
   metadata: Record<string, unknown>
 }
 
-const DEFAULT_APP_NAME = 'Rep AI'
+const DEFAULT_APP_NAME = 'Gym Bot'
 const DEFAULT_APP_BASE_URL = 'https://www.repaifit.app'
 const DEFAULT_SUPPORT_EMAIL = 'support@repaifit.app'
 const IOS_MANAGE_URL = 'https://apps.apple.com/account/subscriptions'
@@ -317,12 +317,12 @@ function buildCancellationFeedbackTemplate(input: {
   const content = makeTemplate({
     appName: input.appName,
     preheader:
-      'Quick reply = 1 free month of Rep AI Pro (personal thank-you from Oliver)',
+      'Quick reply = 1 free month of Gym Bot Pro (personal thank-you from Oliver)',
     title: null,
     intro: `Hey ${firstName(input.displayName)},`,
     lines: [
-      'Quick reply from you = I’ll immediately gift you 1 full extra month of Rep AI completely free (no strings, no auto-renew, just my personal thank-you).',
-      'Oliver here — solo founder who builds and reads every single Rep AI email himself.',
+      'Quick reply from you = I’ll immediately gift you 1 full extra month of Gym Bot completely free (no strings, no auto-renew, just my personal thank-you).',
+      'Oliver here — solo founder who builds and reads every single Gym Bot email himself.',
       'I saw you cancelled and I’m genuinely bummed. Life gets in the way, I totally understand. No hard feelings at all.',
       'Your opinion is the highest-leverage feedback I get. One honest reply last week made me ship a much faster logging flow that everyone is now loving.',
       'So here’s my deal:',

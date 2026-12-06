@@ -72,9 +72,9 @@ export default function ChatAttachmentScreen() {
           'Camera Access Needed',
           Platform.select({
             ios:
-              'To take photos, please enable camera access in Settings > Rep AI > Camera.',
+              'To take photos, please enable camera access in Settings > Gym Bot > Camera.',
             android:
-              'To take photos, please enable camera access in Settings > Apps > Rep AI > Permissions.',
+              'To take photos, please enable camera access in Settings > Apps > Gym Bot > Permissions.',
           }),
           [
             { text: 'Cancel', style: 'cancel' },
@@ -92,7 +92,7 @@ export default function ChatAttachmentScreen() {
       if (permission.status !== 'granted') {
         Alert.alert(
           'Camera Permission Required',
-          'Rep AI needs camera access to take photos. You can enable this in your device settings.',
+          'Gym Bot needs camera access to take photos. You can enable this in your device settings.',
           [
             { text: 'Not Now', style: 'cancel' },
             {
@@ -134,9 +134,9 @@ export default function ChatAttachmentScreen() {
           'Photo Library Access Needed',
           Platform.select({
             ios:
-              'To select photos, please enable photo library access in Settings > Rep AI > Photos.',
+              'To select photos, please enable photo library access in Settings > Gym Bot > Photos.',
             android:
-              'To select photos, please enable storage access in Settings > Apps > Rep AI > Permissions.',
+              'To select photos, please enable storage access in Settings > Apps > Gym Bot > Permissions.',
           }),
           [
             { text: 'Cancel', style: 'cancel' },
@@ -154,7 +154,7 @@ export default function ChatAttachmentScreen() {
       if (permission.status !== 'granted') {
         Alert.alert(
           'Photo Library Permission Required',
-          'Rep AI needs photo library access to select photos. You can enable this in your device settings.',
+          'Gym Bot needs photo library access to select photos. You can enable this in your device settings.',
           [
             { text: 'Not Now', style: 'cancel' },
             {

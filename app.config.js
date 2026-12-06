@@ -63,7 +63,7 @@ const facebookPluginConfig =
         {
           appID: facebookAppId,
           clientToken: facebookClientToken,
-          displayName: 'Rep AI',
+          displayName: 'Gym Bot',
           scheme: `fb${facebookAppId}`,
           // Keep automatic app events enabled for install/open attribution.
           // Advertiser tracking/ID collection still stays gated at runtime on iOS.
@@ -99,7 +99,7 @@ const { version: appVersion } = require('./package.json')
 
 module.exports = {
   expo: {
-    name: 'Rep AI',
+    name: 'Gym Bot',
     slug: 'repai',
     version: appVersion,
     orientation: 'portrait',

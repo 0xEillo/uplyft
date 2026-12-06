@@ -62,7 +62,7 @@ export default function InviteFriendsScreen() {
 
       const username = inviterProfile?.user_tag || 'user'
 
-      const message = `Train with me on Rep AI.\n\nMy username is ${username}\n\n${inviteLink}`
+      const message = `Train with me on Gym Bot.\n\nMy username is ${username}\n\n${inviteLink}`
 
       return { message, inviteLink }
     } catch (error) {

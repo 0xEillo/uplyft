@@ -54,7 +54,7 @@ const buildLocalSimulatorOffering = (): PurchasesOffering => {
     product: {
       identifier: 'repai_pro_monthly_local',
       description: 'Local simulator monthly subscription',
-      title: 'Rep AI Pro Monthly',
+      title: 'Gym Bot Pro Monthly',
       price: 5.99,
       priceString: '$5.99',
       pricePerWeek: null,
@@ -84,7 +84,7 @@ const buildLocalSimulatorOffering = (): PurchasesOffering => {
     product: {
       identifier: 'repai_pro_yearly_local',
       description: 'Local simulator yearly subscription',
-      title: 'Rep AI Pro Yearly',
+      title: 'Gym Bot Pro Yearly',
       price: 24.99,
       priceString: '$24.99',
       pricePerWeek: null,

@@ -326,7 +326,7 @@ export default function SearchScreen() {
             style={styles.searchInput}
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search for friends on Rep AI"
+            placeholder="Search for friends on Gym Bot"
             placeholderTextColor={colors.textPlaceholder}
             autoCapitalize="none"
             autoCorrect={false}
@@ -488,7 +488,7 @@ export default function SearchScreen() {
         {/* Bottom Invite Section */}
         <View style={styles.inviteSection}>
           <Text style={styles.inviteText}>
-            Invite friends that aren&apos;t on Rep AI
+            Invite friends that aren&apos;t on Gym Bot
           </Text>
           <TouchableOpacity style={styles.inviteButton} onPress={handleInvite}>
             <Ionicons

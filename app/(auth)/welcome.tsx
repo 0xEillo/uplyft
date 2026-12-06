@@ -73,7 +73,7 @@ export default function WelcomeScreen() {
         <View style={styles.content}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.logoText}>Rep AI</Text>
+            <Text style={styles.logoText}>Gym Bot</Text>
           </View>
 
           {/* Carousel - flex: 1 takes remaining space */}

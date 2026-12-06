@@ -116,7 +116,7 @@ export function RatingPromptModal() {
               {/* Body Text */}
               <Text style={styles.bodyText}>
                 You just crushed your first workout! Mind taking 5 seconds to
-                rate Rep AI? It helps us grow! 💪
+                rate Gym Bot? It helps us grow! 💪
               </Text>
 
               {/* Star Rating Visual */}
@@ -140,7 +140,7 @@ export function RatingPromptModal() {
                 ]}
                 onPress={handleRatePress}
               >
-                <Text style={styles.primaryButtonText}>Rate Rep AI</Text>
+                <Text style={styles.primaryButtonText}>Rate Gym Bot</Text>
                 <Ionicons
                   name="arrow-forward"
                   size={18}
