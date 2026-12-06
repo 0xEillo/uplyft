@@ -1,0 +1,27 @@
+<!-- App icon source (Gym Bot on Rep AI brand orange). Render at 1024x1024 to assets/images/icon.png. -->
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Gym Bot body: warm cream at the top shading to slate blue (rep-bot-avatar.tsx) -->
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="250" x2="0" y2="1100">
+      <stop offset="0" stop-color="#FDF7E0"/>
+      <stop offset="0.22" stop-color="#E9E5D3"/>
+      <stop offset="0.48" stop-color="#9DA8B3"/>
+      <stop offset="0.75" stop-color="#6A7886"/>
+      <stop offset="1" stop-color="#4E5B68"/>
+    </linearGradient>
+    <radialGradient id="hl" gradientUnits="userSpaceOnUse" cx="590" cy="450" r="480">
+      <stop offset="0" stop-color="#FFF8DE" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#FFF8DE" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bg" gradientUnits="userSpaceOnUse" cx="300" cy="200" r="1100">
+      <stop offset="0" stop-color="#FF8550"/>
+      <stop offset="1" stop-color="#E8521F"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="680" cy="870" r="620" fill="url(#body)"/>
+  <circle cx="680" cy="870" r="620" fill="url(#hl)"/>
+  <!-- Cut-out eyes, tilted like the bot looking up and to the left -->
+  <rect x="-73" y="-162" width="146" height="324" rx="73" fill="#11161C" transform="translate(465 630) rotate(-33)"/>
+  <rect x="-65" y="-145" width="130" height="290" rx="65" fill="#11161C" transform="translate(735 510) rotate(-33)"/>
+</svg>
