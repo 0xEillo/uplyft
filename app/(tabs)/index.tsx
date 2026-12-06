@@ -32,7 +32,9 @@ import { InviteFriendsPrompt } from '@/components/InviteFriendsPrompt'
 import { ProfilePicPromptModal } from '@/components/ProfilePicPromptModal'
 import { NotificationBadge } from '@/components/notification-badge'
 import { SignInBottomSheet } from '@/components/sign-in-bottom-sheet'
+import { NextObjectiveCard } from '@/components/next-objective-card'
 import { WeeklySnapshot } from '@/components/WeeklySnapshot'
+import { useNextObjective } from '@/hooks/useNextObjective'
 import { AnalyticsEvents } from '@/constants/analytics-events'
 import { useAnalytics } from '@/contexts/analytics-context'
 import { useAuth } from '@/contexts/auth-context'
@@ -330,6 +332,21 @@ export default function FeedScreen() {
   // until the workout count is known so its first arrival doesn't refetch.
   const weeklyProgress = useWeeklyProgress(
     hasLoadedWorkoutCount ? userWorkoutCount : null,
+  )
+  // Gym Bot's next-session target replaces the weekly stats once it has one;
+  // the stats stay as the fallback for new users.
+  const { objective: nextObjective } = useNextObjective(
+    user?.id,
+    hasLoadedWorkoutCount ? userWorkoutCount : null,
+  )
+  const renderSnapshot = useCallback(
+    () =>
+      nextObjective ? (
+        <NextObjectiveCard objective={nextObjective} />
+      ) : (
+        <WeeklySnapshot progress={weeklyProgress} />
+      ),
+    [nextObjective, weeklyProgress],
   )
   const isCelebrationUiVisible = isCelebrationVisible
   const hasPendingPlaceholder = useMemo(
@@ -1172,14 +1189,14 @@ export default function FeedScreen() {
           onDismiss={handleInvitePromptDismiss}
         />
       ) : (
-        <WeeklySnapshot progress={weeklyProgress} />
+        renderSnapshot()
       ),
     [
       isInvitePromptReady,
       isInvitePromptVisible,
       handleInvitePromptConnect,
       handleInvitePromptDismiss,
-      weeklyProgress,
+      renderSnapshot,
     ],
   )
   const isFeedEmpty = feedItems.length === 0
@@ -1266,7 +1283,7 @@ export default function FeedScreen() {
 
       {isLoading ? (
         <View style={[styles.loadingContent, { paddingTop: headerTotalHeight }]}>
-          <WeeklySnapshot progress={weeklyProgress} />
+          {renderSnapshot()}
           <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color={colors.brandPrimary} />
           </View>

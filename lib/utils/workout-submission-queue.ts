@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto'
 
 import { isApiError } from '@/lib/api/errors'
 import { postWorkout, type WorkoutResponse } from '@/lib/api/post-workout'
+import { watchForNextObjective } from '@/lib/api/next-objective'
 import { watchForCoachComment } from '@/lib/api/workout-coach'
 import { database } from '@/lib/database'
 import { uploadWorkoutImage } from '@/lib/utils/image-upload'
@@ -447,6 +448,8 @@ export async function processPendingWorkoutSubmission(
 
     // Rep AI reviews the workout server side; surface its comment when it lands.
     watchForCoachComment(response.createdWorkout.id)
+    // It also moves Gym Bot's next-session objective on.
+    watchForNextObjective(pending.userId, response.createdWorkout.id)
 
     safeCapture('Workout Pending Processed', {
       userId: pending.userId,

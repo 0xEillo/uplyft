@@ -8,6 +8,9 @@
  *           is only ever reviewed once (workout_coach_reviews).
  *   reply   Called by the owner from the comment thread. Saves their reply and
  *           answers it with the full chat agent (snapshot + data tools).
+ *   plan    Plans the "next session" objective on the home screen (see
+ *           objective.ts). Also runs after every review, i.e. every saved
+ *           workout; the app calls it when it has no current objective.
  */
 import { z } from 'npm:zod@3.25.76'
 import { generateText, type ModelMessage } from 'npm:ai@7.0.162'
@@ -40,6 +43,7 @@ import {
   REVIEW_SYSTEM_PROMPT,
   THREAD_INSTRUCTIONS,
 } from './prompt.ts'
+import { planNextObjective } from './objective.ts'
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined
 
@@ -61,6 +65,10 @@ const requestSchema = z.discriminatedUnion('action', [
     content: z.string().trim().min(1).max(500),
     weightUnit: z.enum(['kg', 'lb']).optional(),
     today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  }),
+  z.object({
+    action: z.literal('plan'),
+    weightUnit: z.enum(['kg', 'lb']).optional(),
   }),
 ])
 
@@ -102,6 +110,19 @@ Deno.serve(async (req) => {
     if (!caller) return errorResponse(401, 'Unauthorized')
 
     const service = createServiceClient()
+
+    if (payload.action === 'plan') {
+      if (caller.kind !== 'user') return errorResponse(403, 'Planning needs a user')
+      return jsonResponse(
+        await planNextObjective({
+          service,
+          userId: caller.userId,
+          weightUnit: payload.weightUnit,
+          log,
+        }),
+      )
+    }
+
     const session = await loadSession(service, payload.workoutId)
     if (!session || (caller.kind === 'user' && session.user_id !== caller.userId)) {
       return errorResponse(404, 'Workout not found')
@@ -114,11 +135,20 @@ Deno.serve(async (req) => {
         weightUnit: payload.weightUnit,
         log,
       })
+      // A new workout also moves the next-session objective on.
+      const plan = planNextObjective({
+        service,
+        userId: session.user_id,
+        weightUnit: payload.weightUnit,
+        log,
+      }).catch((error) => log('Objective planning failed', String(error)))
       // The DB trigger only needs an acknowledgement; keep working after it.
       if (caller.kind === 'service' && typeof EdgeRuntime !== 'undefined') {
         EdgeRuntime.waitUntil(work.catch((error) => log('Review failed', String(error))))
+        EdgeRuntime.waitUntil(plan)
         return jsonResponse({ accepted: true }, { status: 202 })
       }
+      await plan
       return jsonResponse(await work)
     }
 

@@ -24,6 +24,10 @@ jest.mock('@/lib/api/workout-coach', () => ({
   watchForCoachComment: jest.fn(() => () => {}),
 }))
 
+jest.mock('@/lib/api/next-objective', () => ({
+  watchForNextObjective: jest.fn(() => () => {}),
+}))
+
 jest.mock('@/lib/api/post-workout', () => ({
   postWorkout: jest.fn(),
 }))
