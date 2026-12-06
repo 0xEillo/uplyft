@@ -6,7 +6,6 @@ import { LifterLevelShareSheet } from "@/components/LifterLevelShareSheet";
 import { LifterLevelsSheet } from "@/components/LifterLevelsSheet";
 import { LiquidGlassSurface } from "@/components/liquid-glass-surface";
 import { useAuth } from "@/contexts/auth-context";
-import { Image } from "expo-image";
 import { useTheme } from "@/contexts/theme-context";
 import {
   getLevelColor,
@@ -1418,23 +1417,6 @@ export function StrengthBodyView({
           </View>
         </>
 
-        {/* Share/Invite Section */}
-        <View style={styles.shareSection}>
-          <Image
-            source={require("@/assets/images/train-together.png")}
-            style={styles.shareImage}
-            contentFit="contain"
-          />
-          <Text style={styles.shareTitle}>Train together. Get stronger.</Text>
-          <TouchableOpacity
-            style={styles.shareButton}
-            activeOpacity={0.8}
-            onPress={() => router.push("/invite-friends")}
-          >
-            <Ionicons name="person-add" size={18} color="#fff" />
-            <Text style={styles.shareButtonText}>Add Friends</Text>
-          </TouchableOpacity>
-        </View>
       </View>
       </View>
     </View>
@@ -2144,25 +2126,6 @@ const createStyles = (
     },
 
     // Share Section
-    shareSection: {
-      alignItems: "center",
-      justifyContent: "center",
-      marginTop: 24,
-      marginBottom: 8,
-      gap: 12,
-    },
-    shareImage: {
-      width: 320,
-      height: 320,
-      maxWidth: "100%",
-    },
-    shareTitle: {
-      fontSize: 19,
-      fontWeight: "700",
-      color: colors.textPrimary,
-      textAlign: "center",
-      letterSpacing: -0.4,
-    },
     shareButton: {
       flexDirection: "row",
       alignItems: "center",
@@ -2177,10 +2140,5 @@ const createStyles = (
       shadowOpacity: 0.25,
       shadowRadius: 8,
       elevation: 4,
-    },
-    shareButtonText: {
-      color: "#fff",
-      fontSize: 17,
-      fontWeight: "700",
     },
   });
