@@ -1236,18 +1236,16 @@ export default function FeedScreen() {
                     onPress={() => router.push('/workout-calendar')}
                     activeOpacity={0.7}
                   >
-                    <NavbarIsland style={styles.circleActionIsland}>
+                    <NavbarIsland style={styles.streakIsland}>
                       <View style={styles.streakButton}>
                         <AnimatedFire
                           size={24}
                           isActive
                           style={{ marginTop: 2 }}
                         />
+                        <Text style={styles.streakCount}>{currentStreak}</Text>
                       </View>
                     </NavbarIsland>
-                    <View style={styles.streakBadge}>
-                      <Text style={styles.streakBadgeText}>{currentStreak}</Text>
-                    </View>
                   </TouchableOpacity>
                 </View>
               )}
@@ -1357,29 +1355,27 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       letterSpacing: -0.5,
     },
     streakButton: {
-      width: 44,
       height: 44,
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
+      gap: 4,
     },
-    circleActionIsland: {
-      width: 44,
+    // Fire + count side by side, same 44pt pill as the actions on the right.
+    streakIsland: {
       height: 44,
       borderRadius: 22,
-      minWidth: 44,
       minHeight: 44,
-      paddingHorizontal: 0,
+      width: 'auto',
+      minWidth: 44,
+      paddingLeft: 10,
+      paddingRight: 14,
       paddingVertical: 0,
     },
-    streakBadge: {
-      position: 'absolute',
-      bottom: 4,
-      right: 4,
-    },
-    streakBadgeText: {
-      fontSize: 11,
+    streakCount: {
+      fontSize: 16,
       fontWeight: '700',
       color: colors.textPrimary,
+      fontVariant: ['tabular-nums'],
     },
     headerActions: {
       flexDirection: 'row',
