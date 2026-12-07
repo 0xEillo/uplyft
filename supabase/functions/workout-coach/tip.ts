@@ -5,7 +5,8 @@
  *
  *   tips_batch  pg_cron, hourly (service role). Writes tips for users whose
  *               local time is early morning, so the card is ready when they
- *               open the app.
+ *               open the app. Only users who've had a tip in the last 14 days
+ *               (they use the Today tab), so we don't pay for unseen tips.
  *   tip         The app (user), when it finds no tip for today: new users,
  *               anyone the batch hasn't reached, or a stale timezone.
  */

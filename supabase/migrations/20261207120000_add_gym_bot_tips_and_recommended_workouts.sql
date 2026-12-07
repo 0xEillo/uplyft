@@ -88,8 +88,10 @@ CREATE POLICY "Owners read their recommended workouts"
 -- Morning tip job
 -- ---------------------------------------------------------------------------
 
--- Users due a tip right now: trained in the last 30 days, their local hour is
--- within [p_from_hour, p_to_hour], and they have no tip for their local today.
+-- Users due a tip right now: trained in the last 30 days, have had a tip in
+-- the last 14 days (i.e. they open the Today tab on an app version that shows
+-- it; their first tip is written on demand), their local hour is within
+-- [p_from_hour, p_to_hour], and they have no tip for their local today.
 -- Timezone comes from retention_push_preferences (kept fresh by the app when
 -- it asks for a tip); unknown or invalid zones fall back to UTC.
 CREATE OR REPLACE FUNCTION public.gym_bot_tip_candidates(
@@ -108,6 +110,12 @@ AS $$
     FROM public.workout_sessions ws
     WHERE ws.date >= NOW() - INTERVAL '30 days'
       AND ws.is_processing = false
+      AND EXISTS (
+        SELECT 1
+        FROM public.gym_bot_daily_tips recent
+        WHERE recent.user_id = ws.user_id
+          AND recent.created_at >= NOW() - INTERVAL '14 days'
+      )
   ),
   zoned AS (
     SELECT
