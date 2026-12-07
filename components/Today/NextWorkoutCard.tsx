@@ -66,7 +66,6 @@ export const NextWorkoutCard = memo(function NextWorkoutCard({
         />
 
         <View style={styles.eyebrowRow}>
-          <Ionicons name="sparkles" size={13} color="rgba(255,255,255,0.85)" />
           <Text style={styles.eyebrow}>Recommended next workout</Text>
         </View>
 
