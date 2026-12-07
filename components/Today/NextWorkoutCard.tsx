@@ -1,0 +1,219 @@
+import { RepBotAvatar } from '@/components/rep-bot-avatar'
+import {
+  TODAY_CARD_PADDING,
+  TODAY_CARD_RADIUS,
+  TODAY_GUTTER,
+  TodayCard,
+} from '@/components/Today/today-card'
+import { useThemedColors } from '@/hooks/useThemedColors'
+import { haptic } from '@/lib/haptics'
+import type { RecommendedWorkout } from '@/lib/recommended-workout'
+import { Ionicons } from '@expo/vector-icons'
+import { LinearGradient } from 'expo-linear-gradient'
+import React, { memo, useMemo } from 'react'
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+
+const GRADIENT = ['#FF8A50', '#F2622B', '#C8461A'] as const
+
+/**
+ * The session Gym Bot planned after your last workout. Before you've posted
+ * anything, it explains where the plan will appear.
+ */
+export const NextWorkoutCard = memo(function NextWorkoutCard({
+  workout,
+  onStart,
+}: {
+  workout: RecommendedWorkout | null
+  onStart: () => void
+}) {
+  const colors = useThemedColors()
+  const styles = useMemo(() => createStyles(colors), [colors])
+
+  if (!workout) {
+    return (
+      <TodayCard>
+        <View style={styles.emptyRow}>
+          <RepBotAvatar size={44} liveliness="subtle" />
+          <View style={styles.emptyText}>
+            <Text style={styles.emptyTitle}>Your next workout</Text>
+            <Text style={styles.emptyBody}>
+              Post a workout and Gym Bot will plan your next session here.
+            </Text>
+          </View>
+        </View>
+      </TodayCard>
+    )
+  }
+
+  const meta = [...workout.focus, `~${workout.estimatedMinutes} min`].join(' · ')
+
+  return (
+    <View style={styles.shadow}>
+      <LinearGradient
+        colors={GRADIENT}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={styles.card}
+      >
+        {/* Soft highlight, like light catching the top of the card. */}
+        <LinearGradient
+          colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0.6, y: 0.6 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+
+        <View style={styles.eyebrowRow}>
+          <Ionicons name="sparkles" size={13} color="rgba(255,255,255,0.85)" />
+          <Text style={styles.eyebrow}>Recommended next workout</Text>
+        </View>
+
+        <Text style={styles.title}>{workout.title}</Text>
+        <View style={styles.metaPill}>
+          <Text style={styles.metaText}>{meta}</Text>
+        </View>
+
+        <View style={styles.exercises}>
+          {workout.exercises.map((exercise) => (
+            <View key={exercise.name} style={styles.exerciseRow}>
+              <Text style={styles.exerciseName} numberOfLines={1}>
+                {exercise.name}
+              </Text>
+              <Text style={styles.exerciseSets}>
+                {exercise.sets} × {exercise.reps}
+              </Text>
+            </View>
+          ))}
+        </View>
+
+        <Text style={styles.reason}>{workout.reason}</Text>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => {
+            haptic('medium')
+            onStart()
+          }}
+          style={styles.startButton}
+        >
+          <Text style={styles.startText}>Start workout</Text>
+          <Ionicons name="arrow-forward" size={18} color="#1A1A1A" />
+        </TouchableOpacity>
+      </LinearGradient>
+    </View>
+  )
+})
+
+const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
+  StyleSheet.create({
+    shadow: {
+      marginHorizontal: TODAY_GUTTER,
+      borderRadius: TODAY_CARD_RADIUS,
+      shadowColor: '#E2541F',
+      shadowOpacity: 0.25,
+      shadowRadius: 18,
+      shadowOffset: { width: 0, height: 8 },
+    },
+    card: {
+      borderRadius: TODAY_CARD_RADIUS,
+      padding: TODAY_CARD_PADDING,
+      overflow: 'hidden',
+    },
+    eyebrowRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    eyebrow: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: 'rgba(255,255,255,0.85)',
+    },
+    title: {
+      fontSize: 32,
+      fontWeight: '700',
+      letterSpacing: -0.8,
+      color: '#FFFFFF',
+      marginTop: 6,
+    },
+    metaPill: {
+      alignSelf: 'flex-start',
+      marginTop: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: 'rgba(255,255,255,0.18)',
+    },
+    metaText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: '#FFFFFF',
+    },
+    exercises: {
+      marginTop: 18,
+      borderRadius: 16,
+      backgroundColor: 'rgba(0,0,0,0.12)',
+      paddingHorizontal: 14,
+      paddingVertical: 6,
+    },
+    exerciseRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: 8,
+      gap: 12,
+    },
+    exerciseName: {
+      flex: 1,
+      fontSize: 15,
+      fontWeight: '500',
+      color: '#FFFFFF',
+    },
+    exerciseSets: {
+      fontSize: 14,
+      fontWeight: '500',
+      color: 'rgba(255,255,255,0.8)',
+      fontVariant: ['tabular-nums'],
+    },
+    reason: {
+      marginTop: 14,
+      fontSize: 13,
+      lineHeight: 18,
+      color: 'rgba(255,255,255,0.85)',
+    },
+    startButton: {
+      marginTop: 16,
+      height: 50,
+      borderRadius: 25,
+      backgroundColor: '#FFFFFF',
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    startText: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: '#1A1A1A',
+    },
+    emptyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 14,
+    },
+    emptyText: {
+      flex: 1,
+    },
+    emptyTitle: {
+      fontSize: 17,
+      fontWeight: '600',
+      color: colors.textPrimary,
+    },
+    emptyBody: {
+      fontSize: 14,
+      lineHeight: 20,
+      marginTop: 2,
+      color: colors.textTertiary,
+    },
+  })

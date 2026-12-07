@@ -45,6 +45,8 @@ interface BodyHighlighterDualProps {
     bodyPart: { slug?: string },
     side?: 'left' | 'right',
   ) => void
+  /** Colour for parts we never show (hands, feet). Match the surface behind the chart. */
+  hiddenColor?: string
 }
 
 /**
@@ -56,6 +58,7 @@ export function BodyHighlighterDual({
   gender,
   colors: highlightColors,
   onBodyPartPress,
+  hiddenColor,
 }: BodyHighlighterDualProps) {
   const colors = useThemedColors()
   const { isDark } = useTheme()
@@ -74,7 +77,7 @@ export function BodyHighlighterDual({
 
   // We augment the colors array with the background color at the end
   // to allow mapping "hidden" parts to it.
-  const augmentedColors = [...highlightColors, colors.bg]
+  const augmentedColors = [...highlightColors, hiddenColor ?? colors.bg]
   const hiddenIntensity = augmentedColors.length
 
   // Intensity 1 maps to colors[0] (the dark "no rank" color)
