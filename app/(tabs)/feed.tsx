@@ -20,7 +20,6 @@ import {
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { AnimatedFire } from '@/components/animated-fire'
 import { AnimatedFeedCard } from '@/components/animated-feed-card'
 import { AppPostCard } from '@/components/app-post-card'
 import { BaseNavbar, NavbarIsland } from '@/components/base-navbar'
@@ -292,7 +291,6 @@ export default function FeedScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isPendingPlaceholderProcessingLatched, setIsPendingPlaceholderProcessingLatched] =
     useState(false)
-  const [currentStreak, setCurrentStreak] = useState(0)
   const [isOffline, setIsOffline] = useState(false)
   const [userWorkoutCount, setUserWorkoutCount] = useState(0)
   const [hasLoadedWorkoutCount, setHasLoadedWorkoutCount] = useState(false)
@@ -538,16 +536,6 @@ export default function FeedScreen() {
     }
   }, [user])
 
-  const loadStreak = useCallback(async () => {
-    if (!user) return
-    try {
-      const { currentStreak } = await database.stats.calculateStreak(user.id)
-      setCurrentStreak(currentStreak)
-    } catch {
-      // Silently fail - streak is not critical and may fail offline
-    }
-  }, [user])
-
   // Register FlatList ref for scroll-to-top functionality
   useEffect(() => {
     registerScrollRef('feed', flatListRef)
@@ -563,7 +551,7 @@ export default function FeedScreen() {
 
   // Latest values for loadWorkouts, read through refs so its identity stays
   // stable. It is a useFocusEffect dependency, and every identity change used
-  // to re-run the focus effect (streak + count requests, analytics event).
+  // to re-run the focus effect (count requests, analytics event).
   const offsetRef = useRef(offset)
   offsetRef.current = offset
   const isInitialLoadRef = useRef(isInitialLoad)
@@ -1033,8 +1021,6 @@ export default function FeedScreen() {
         checkAndLoadPlaceholder()
       }
 
-      // Always refresh streak when screen is focused
-      loadStreak()
       loadUserWorkoutCount()
 
       // Process pending post in background (non-blocking)
@@ -1230,25 +1216,6 @@ export default function FeedScreen() {
               <Text style={styles.headerTitle} numberOfLines={1}>
                 Feed
               </Text>
-              {currentStreak > 0 && (
-                <View>
-                  <TouchableOpacity
-                    onPress={() => router.push('/workout-calendar')}
-                    activeOpacity={0.7}
-                  >
-                    <NavbarIsland style={styles.streakIsland}>
-                      <View style={styles.streakButton}>
-                        <AnimatedFire
-                          size={24}
-                          isActive
-                          style={{ marginTop: 2 }}
-                        />
-                        <Text style={styles.streakCount}>{currentStreak}</Text>
-                      </View>
-                    </NavbarIsland>
-                  </TouchableOpacity>
-                </View>
-              )}
             </View>
           }
           rightContent={
@@ -1353,29 +1320,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       fontWeight: '800',
       color: colors.textPrimary,
       letterSpacing: -0.5,
-    },
-    streakButton: {
-      height: 44,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 4,
-    },
-    // Fire + count side by side, same 44pt pill as the actions on the right.
-    streakIsland: {
-      height: 44,
-      borderRadius: 22,
-      minHeight: 44,
-      width: 'auto',
-      minWidth: 44,
-      paddingLeft: 10,
-      paddingRight: 14,
-      paddingVertical: 0,
-    },
-    streakCount: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      fontVariant: ['tabular-nums'],
     },
     headerActions: {
       flexDirection: 'row',

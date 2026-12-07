@@ -1,3 +1,4 @@
+import { AnimatedFire } from '@/components/animated-fire'
 import { BaseNavbar, NavbarIsland } from '@/components/base-navbar'
 import { BlurredHeader } from '@/components/blurred-header'
 import { useFloatingTabBarInset } from '@/components/floating-tab-bar'
@@ -272,15 +273,31 @@ export default function HomeScreen() {
             </TouchableOpacity>
           }
           rightContent={
-            <NavbarIsland style={styles.actionsIsland}>
-              <TouchableOpacity
-                onPress={() => router.push('/account-settings')}
-                style={styles.iconButton}
-                accessibilityLabel="Settings"
-              >
-                <Ionicons name="settings-outline" size={24} color={colors.textPrimary} />
-              </TouchableOpacity>
-            </NavbarIsland>
+            <View style={styles.headerRight}>
+              {streakWeeks > 0 ? (
+                <TouchableOpacity
+                  onPress={() => router.push('/workout-calendar')}
+                  activeOpacity={0.7}
+                  accessibilityLabel={`${streakWeeks} week streak`}
+                >
+                  <NavbarIsland style={styles.streakIsland}>
+                    <View style={styles.streakButton}>
+                      <AnimatedFire size={24} isActive style={{ marginTop: 2 }} />
+                      <Text style={styles.streakCount}>{streakWeeks}</Text>
+                    </View>
+                  </NavbarIsland>
+                </TouchableOpacity>
+              ) : null}
+              <NavbarIsland style={styles.actionsIsland}>
+                <TouchableOpacity
+                  onPress={() => router.push('/account-settings')}
+                  style={styles.iconButton}
+                  accessibilityLabel="Settings"
+                >
+                  <Ionicons name="settings-outline" size={24} color={colors.textPrimary} />
+                </TouchableOpacity>
+              </NavbarIsland>
+            </View>
           }
         />
       </BlurredHeader>
@@ -372,6 +389,34 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       fontWeight: '600',
       color: colors.textPrimary,
       flexShrink: 1,
+    },
+    headerRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    // Fire + count, same 44pt pill as the settings button.
+    streakIsland: {
+      height: 44,
+      borderRadius: 22,
+      minHeight: 44,
+      width: 'auto',
+      minWidth: 44,
+      paddingLeft: 10,
+      paddingRight: 14,
+      paddingVertical: 0,
+    },
+    streakButton: {
+      height: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    streakCount: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      fontVariant: ['tabular-nums'],
     },
     actionsIsland: {
       height: 44,
