@@ -239,8 +239,11 @@ export default function HomeScreen() {
 
   const displayName =
     profile?.display_name || (profile?.user_tag ? `@${profile.user_tag}` : 'You')
-  const firstName =
-    profile?.display_name?.trim().split(/\s+/)[0] || profile?.user_tag || undefined
+  // Guests (no onboarding) have the placeholder name "Guest"; greet them plainly.
+  const isGuestName = !profile?.display_name || profile.display_name.trim() === 'Guest'
+  const firstName = isGuestName
+    ? undefined
+    : profile.display_name.trim().split(/\s+/)[0]
   const headerHeight = insets.top + Layout.navbarHeight
   const dateLabel = now.toLocaleDateString(undefined, {
     weekday: 'long',

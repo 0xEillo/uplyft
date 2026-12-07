@@ -2,11 +2,20 @@ import { HapticButton } from '@/components/haptic-button'
 import { SignInBottomSheet } from '@/components/sign-in-bottom-sheet'
 import { AnalyticsEvents } from '@/constants/analytics-events'
 import { useAnalytics } from '@/contexts/analytics-context'
+import { useAuth } from '@/contexts/auth-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
+import { requestTrackingPermissionDetailed } from '@/lib/facebook-sdk'
 import { LinearGradient } from 'expo-linear-gradient'
-import { router } from 'expo-router'
 import { useEffect, useState } from 'react'
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native'
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -34,8 +43,28 @@ const ITEM_SPACING = 20
 export default function WelcomeScreen() {
   const [showSignInSheet, setShowSignInSheet] = useState(false)
   const { trackEvent } = useAnalytics()
+  const { signInAnonymously } = useAuth()
+  const [isStarting, setIsStarting] = useState(false)
   const colors = useThemedColors()
   const styles = createStyles(colors)
+
+  // Onboarding is switched off: "Get Started" drops new users straight into
+  // the app as a guest. The root layout sends signed-in users to the tabs.
+  // To bring onboarding back, push '/(auth)/onboarding' here instead.
+  const handleGetStarted = async () => {
+    if (isStarting) return
+    setIsStarting(true)
+    try {
+      // Onboarding used to ask for tracking consent; keep that for ad attribution.
+      await requestTrackingPermissionDetailed().catch(() => null)
+      await signInAnonymously()
+      trackEvent(AnalyticsEvents.ONBOARDING_COMPLETED, { skipped: true })
+    } catch (error) {
+      console.error('[Welcome] Failed to start as guest:', error)
+      Alert.alert('Something went wrong', 'Please check your connection and try again.')
+      setIsStarting(false)
+    }
+  }
 
   const translateX = useSharedValue(0)
 
@@ -117,9 +146,14 @@ export default function WelcomeScreen() {
 
             <HapticButton
               style={styles.getStartedButton}
-              onPress={() => router.push('/(auth)/onboarding')}
+              onPress={handleGetStarted}
+              disabled={isStarting}
             >
-              <Text style={styles.getStartedText}>Get Started</Text>
+              {isStarting ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.getStartedText}>Get Started</Text>
+              )}
             </HapticButton>
 
             <View style={styles.signInRow}>
