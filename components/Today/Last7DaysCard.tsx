@@ -1,5 +1,5 @@
 import { BodyHighlighterDual } from '@/components/BodyHighlighterDual'
-import { TodayCard, TodayCardHeader } from '@/components/Today/today-card'
+import { TodayCard, TodayCardHeader, useTodayPalette } from '@/components/Today/today-card'
 import { useTheme } from '@/contexts/theme-context'
 import { useBodyDiagramGender } from '@/hooks/useBodyDiagramGender'
 import type { Last7DaysSummary } from '@/hooks/useTrainingWeek'
@@ -46,13 +46,8 @@ export const Last7DaysCard = memo(function Last7DaysCard({
   const { weightUnit } = useWeightUnits()
   const styles = useMemo(() => createStyles(colors), [colors])
 
-  const chartColors = useMemo(
-    () =>
-      isDark
-        ? ['#262626', '#6B3218', '#B9501F', '#FF6B35']
-        : ['#E3E3E8', '#FFC9AE', '#FF9566', '#FF6B35'],
-    [isDark],
-  )
+  const palette = useTodayPalette()
+  const chartColors = useMemo(() => [...palette.levels], [palette])
 
   const muscles = useMemo(
     () =>

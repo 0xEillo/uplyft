@@ -1,4 +1,4 @@
-import { TODAY_GUTTER, useTodayCardSurface } from '@/components/Today/today-card'
+import { TODAY_GUTTER, useTodayCardSurface, useTodayPalette } from '@/components/Today/today-card'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { haptic } from '@/lib/haptics'
 import { Ionicons } from '@expo/vector-icons'
@@ -21,7 +21,8 @@ export const QuickActions = memo(function QuickActions({
 }) {
   const colors = useThemedColors()
   const surface = useTodayCardSurface()
-  const styles = useMemo(() => createStyles(colors), [colors])
+  const { accent } = useTodayPalette()
+  const styles = useMemo(() => createStyles(colors, accent), [colors, accent])
 
   return (
     <View style={styles.row}>
@@ -36,7 +37,7 @@ export const QuickActions = memo(function QuickActions({
           style={[styles.tile, surface]}
         >
           <View style={styles.iconWrap}>
-            <Ionicons name={action.icon} size={20} color={colors.brandPrimary} />
+            <Ionicons name={action.icon} size={20} color={accent} />
           </View>
           <View style={styles.text}>
             <Text style={styles.title} numberOfLines={1}>
@@ -52,7 +53,7 @@ export const QuickActions = memo(function QuickActions({
   )
 })
 
-const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
+const createStyles = (colors: ReturnType<typeof useThemedColors>, accent: string) =>
   StyleSheet.create({
     row: {
       flexDirection: 'row',
@@ -74,7 +75,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       borderRadius: 19,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.brandPrimary + '1F',
+      backgroundColor: accent + '26',
     },
     text: {
       flex: 1,

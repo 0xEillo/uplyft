@@ -18,6 +18,29 @@ export const TODAY_CARD_RADIUS = 24
 export const TODAY_CARD_PADDING = 20
 
 /**
+ * Highlight colours for the Today page, taken from Gym Bot's body gradient
+ * (cream → silver → slate) instead of the brand orange.
+ */
+export const TODAY_PALETTE = {
+  dark: {
+    accent: '#B4BEC8',
+    /** Body chart / bars, untrained → most trained. */
+    levels: ['#262626', '#45515D', '#7C8997', '#D5DCE3'],
+    glow: ['rgba(157,168,179,0.18)', 'rgba(157,168,179,0.05)', 'rgba(0,0,0,0)'],
+  },
+  light: {
+    accent: '#5F6E7C',
+    levels: ['#E3E3E8', '#C9D0D7', '#8E9BA8', '#4E5B68'],
+    glow: ['rgba(106,120,134,0.16)', 'rgba(106,120,134,0.05)', 'rgba(247,248,249,0)'],
+  },
+} as const
+
+export function useTodayPalette() {
+  const { isDark } = useTheme()
+  return isDark ? TODAY_PALETTE.dark : TODAY_PALETTE.light
+}
+
+/**
  * Oura-style surface: soft, borderless, generously rounded. A faint lift on
  * black in dark mode; white with a whisper of shadow in light mode.
  */

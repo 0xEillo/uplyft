@@ -7,7 +7,7 @@ import { GymBotTipCard } from '@/components/Today/GymBotTipCard'
 import { Last7DaysCard } from '@/components/Today/Last7DaysCard'
 import { NextWorkoutCard } from '@/components/Today/NextWorkoutCard'
 import { QuickActions } from '@/components/Today/QuickActions'
-import { TODAY_GUTTER } from '@/components/Today/today-card'
+import { TODAY_GUTTER, useTodayPalette } from '@/components/Today/today-card'
 import { WeekStrip } from '@/components/Today/WeekStrip'
 import { AnalyticsEvents } from '@/constants/analytics-events'
 import { Layout } from '@/constants/theme'
@@ -69,6 +69,7 @@ export default function ProfileScreen() {
   const tabBarInset = useFloatingTabBarInset()
   const insets = useSafeAreaInsets()
   const styles = useMemo(() => createStyles(colors), [colors])
+  const palette = useTodayPalette()
 
   const { level: userLevel, score: userScore, scoreDelta } = useUserLevel(user?.id)
   const [showLevelSheet, setShowLevelSheet] = useState(false)
@@ -249,11 +250,7 @@ export default function ProfileScreen() {
         {/* Warm glow behind the greeting, Oura's atmospheric header. */}
         <LinearGradient
           pointerEvents="none"
-          colors={
-            isDark
-              ? ['rgba(255,107,53,0.20)', 'rgba(255,107,53,0.06)', 'rgba(0,0,0,0)']
-              : ['rgba(255,107,53,0.14)', 'rgba(255,107,53,0.04)', 'rgba(247,248,249,0)']
-          }
+          colors={[...palette.glow]}
           locations={[0, 0.45, 1]}
           style={[styles.glow, { top: -headerHeight - 200, height: headerHeight + 620 }]}
         />

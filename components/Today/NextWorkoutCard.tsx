@@ -13,7 +13,8 @@ import { LinearGradient } from 'expo-linear-gradient'
 import React, { memo, useMemo } from 'react'
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 
-const GRADIENT = ['#FF8A50', '#F2622B', '#C8461A'] as const
+/** Gym Bot's sphere gradient, slate end. */
+const GRADIENT = ['#8E9BA8', '#6A7886', '#4E5B68'] as const
 
 /**
  * The session Gym Bot planned after your last workout. Before you've posted
@@ -57,7 +58,7 @@ export const NextWorkoutCard = memo(function NextWorkoutCard({
       >
         {/* Soft highlight, like light catching the top of the card. */}
         <LinearGradient
-          colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
+          colors={['rgba(253,247,224,0.30)', 'rgba(253,247,224,0)']}
           start={{ x: 0, y: 0 }}
           end={{ x: 0.6, y: 0.6 }}
           style={StyleSheet.absoluteFill}
@@ -110,7 +111,7 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
     shadow: {
       marginHorizontal: TODAY_GUTTER,
       borderRadius: TODAY_CARD_RADIUS,
-      shadowColor: '#E2541F',
+      shadowColor: '#4E5B68',
       shadowOpacity: 0.25,
       shadowRadius: 18,
       shadowOffset: { width: 0, height: 8 },

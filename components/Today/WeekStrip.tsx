@@ -1,4 +1,4 @@
-import { TodayCard } from '@/components/Today/today-card'
+import { TodayCard, useTodayPalette } from '@/components/Today/today-card'
 import type { WeekDay } from '@/hooks/useTrainingWeek'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import React, { memo, useMemo } from 'react'
@@ -18,6 +18,7 @@ export const WeekStrip = memo(function WeekStrip({
   onOpenCalendar: () => void
 }) {
   const colors = useThemedColors()
+  const { accent } = useTodayPalette()
   const styles = useMemo(() => createStyles(colors), [colors])
 
   const trainedCount = days.filter((d) => d.hasWorkout).length
@@ -63,7 +64,7 @@ export const WeekStrip = memo(function WeekStrip({
             <View
               style={[
                 styles.dot,
-                day.hasWorkout && { backgroundColor: colors.brandPrimary },
+                day.hasWorkout && { backgroundColor: accent },
               ]}
             />
           </View>
