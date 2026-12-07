@@ -273,7 +273,7 @@ export default function ProfileScreen() {
           {!training.isLoading && (
             <NextWorkoutCard workout={recommended} onStart={startRecommended} />
           )}
-          <Last7DaysCard summary={training.last7} onSeeAll={openCalendar} />
+          <Last7DaysCard summary={training.last7} />
         </View>
       </ScrollView>
 

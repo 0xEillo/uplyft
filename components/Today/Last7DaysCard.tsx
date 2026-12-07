@@ -37,10 +37,8 @@ const SLUGS_BY_GROUP = Object.entries(BODY_PART_TO_DATABASE_MUSCLE).reduce<
  */
 export const Last7DaysCard = memo(function Last7DaysCard({
   summary,
-  onSeeAll,
 }: {
   summary: Last7DaysSummary
-  onSeeAll: () => void
 }) {
   const colors = useThemedColors()
   const { isDark } = useTheme()
@@ -95,8 +93,6 @@ export const Last7DaysCard = memo(function Last7DaysCard({
             ? 'No workouts logged'
             : `${muscles.length} muscle ${muscles.length === 1 ? 'group' : 'groups'} trained`
         }
-        actionLabel="History"
-        onAction={onSeeAll}
       />
 
       <View style={styles.stats}>
