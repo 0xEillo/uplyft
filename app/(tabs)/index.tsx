@@ -366,8 +366,9 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
+    // Same size and weight as the other tabs' titles so they line up.
     headerName: {
-      fontSize: 18,
+      fontSize: 20,
       fontWeight: '600',
       color: colors.textPrimary,
       flexShrink: 1,
