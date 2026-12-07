@@ -1,10 +1,8 @@
 import { TodayCard } from '@/components/Today/today-card'
 import type { WeekDay } from '@/hooks/useTrainingWeek'
 import { useThemedColors } from '@/hooks/useThemedColors'
-import { haptic } from '@/lib/haptics'
-import { Ionicons } from '@expo/vector-icons'
 import React, { memo, useMemo } from 'react'
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -39,16 +37,6 @@ export const WeekStrip = memo(function WeekStrip({
               : `${trainedCount} ${trainedCount === 1 ? 'day' : 'days'} trained this week`}
           </Text>
         </View>
-        <TouchableOpacity
-          onPress={() => {
-            haptic('light')
-            onOpenCalendar()
-          }}
-          style={styles.calendarButton}
-          accessibilityLabel="Open workout calendar"
-        >
-          <Ionicons name="calendar-clear-outline" size={20} color={colors.textPrimary} />
-        </TouchableOpacity>
       </View>
 
       <View style={styles.row}>
@@ -108,14 +96,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       fontSize: 13,
       marginTop: 2,
       color: colors.textTertiary,
-    },
-    calendarButton: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.surfaceSubtle,
     },
     row: {
       flexDirection: 'row',
