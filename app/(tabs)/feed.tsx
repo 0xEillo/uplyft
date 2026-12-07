@@ -214,7 +214,7 @@ const getFeedItemType = (item: FeedItem) => item.type
 // separator on each parent render.
 const FeedSeparator = memo(function FeedSeparator() {
   const colors = useThemedColors()
-  return <View style={{ height: 8, backgroundColor: colors.separator }} />
+  return <View style={{ height: 12, backgroundColor: colors.separator }} />
 })
 
 // --- Scroll Animations ---
