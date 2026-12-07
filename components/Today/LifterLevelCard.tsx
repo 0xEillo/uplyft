@@ -101,13 +101,14 @@ export const LifterLevelCard = memo(function LifterLevelCard({
 
   const bars = useMemo(() => {
     const top = [...muscleGroups].sort((a, b) => b.averageScore - a.averageScore)
-    const maxScore = top[0]?.averageScore || 1
     return top.map((group) => {
       const color = getLevelColor(group.level)
       return {
         key: group.name,
         label: group.name,
-        fraction: group.averageScore / maxScore,
+        // How far through its level the muscle is, so a full bar means
+        // it's about to reach the next one (not just "your strongest").
+        fraction: group.progress / 100,
         color,
         trailing: group.level,
         trailingColor: color,
