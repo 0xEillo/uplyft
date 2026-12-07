@@ -121,7 +121,7 @@ export function resolveNotificationRoute(
   }
 
   if (type === 'trial_reminder') {
-    return '/(tabs)/profile'
+    return '/(tabs)'
   }
 
   if (RETENTION_TRAIN_TYPES.has(type)) {
@@ -129,7 +129,7 @@ export function resolveNotificationRoute(
   }
 
   if (RETENTION_PROFILE_TYPES.has(type)) {
-    return '/(tabs)/profile'
+    return '/(tabs)'
   }
 
   if (PROACTIVE_COACH_TYPES.has(type)) {

@@ -89,7 +89,7 @@ function TabLayoutContent() {
   const isWorkoutLive = isRestTimerActive || hasActiveSession
   const handleOpenCreatePost = () => router.push('/create-post')
   const getChatReturnTab = () => {
-    if (currentTab === 'profile' || currentTab === 'analytics') {
+    if (currentTab === 'feed' || currentTab === 'analytics') {
       return currentTab
     }
     return 'index'
@@ -113,7 +113,7 @@ function TabLayoutContent() {
   }
 
   const handleTabReselect = (name: string) => {
-    if (name === 'index' || name === 'profile') {
+    if (name === 'index' || name === 'feed') {
       scrollToTop(name)
     }
   }
@@ -156,8 +156,8 @@ function TabLayoutContent() {
         )}
       >
         <Tabs.Screen name="index" />
+        <Tabs.Screen name="feed" />
         <Tabs.Screen name="analytics" />
-        <Tabs.Screen name="profile" />
         <Tabs.Screen name="gemini" options={{ href: null }} />
         <Tabs.Screen name="create" options={{ href: null }} />
         <Tabs.Screen name="create-speech" options={{ href: null }} />

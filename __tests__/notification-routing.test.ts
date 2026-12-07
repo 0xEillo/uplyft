@@ -111,13 +111,13 @@ describe('resolveNotificationRoute', () => {
     })
   })
 
-  it('routes trial and recap types to profile', () => {
+  it('routes trial and recap types to home', () => {
     expect(
       resolveNotificationRoute({ type: 'trial_reminder' }, { returnTo }),
-    ).toBe('/(tabs)/profile')
+    ).toBe('/(tabs)')
     expect(
       resolveNotificationRoute({ type: 'retention_weekly_recap' }, { returnTo }),
-    ).toBe('/(tabs)/profile')
+    ).toBe('/(tabs)')
   })
 
   it('falls back to feed for unknown types without workout_id', () => {

@@ -129,7 +129,7 @@ export default function InviteProfileScreen() {
 
     if (user.id === inviteId) {
       await consumePendingInvite().catch(() => null)
-      router.replace('/(tabs)/profile')
+      router.replace('/(tabs)')
       return
     }
 

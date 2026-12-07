@@ -191,12 +191,12 @@ export default function ChatScreen() {
     if (
       returnToTab === 'index' ||
       returnToTab === 'analytics' ||
-      returnToTab === 'profile'
+      returnToTab === 'feed'
     ) {
       if (returnToTab === 'analytics') {
         router.dismissTo('/(tabs)/analytics')
-      } else if (returnToTab === 'profile') {
-        router.dismissTo('/(tabs)/profile')
+      } else if (returnToTab === 'feed') {
+        router.dismissTo('/(tabs)/feed')
       } else {
         router.dismissTo('/(tabs)')
       }

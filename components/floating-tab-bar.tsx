@@ -35,16 +35,16 @@ const TABS: TabConfig[] = [
     ionicon: { default: 'home-outline', selected: 'home' },
   },
   {
+    name: 'feed',
+    label: 'Feed',
+    sf: { default: 'person.2', selected: 'person.2.fill' },
+    ionicon: { default: 'people-outline', selected: 'people' },
+  },
+  {
     name: 'analytics',
     label: 'Progress',
     sf: { default: 'chart.bar', selected: 'chart.bar.fill' },
     ionicon: { default: 'stats-chart-outline', selected: 'stats-chart' },
-  },
-  {
-    name: 'profile',
-    label: 'Profile',
-    sf: { default: 'person', selected: 'person.fill' },
-    ionicon: { default: 'person-outline', selected: 'person' },
   },
 ]
 
