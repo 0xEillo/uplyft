@@ -6,6 +6,7 @@ import { StrengthProgressTutorial } from '@/components/StrengthProgressTutorial'
 import { AnalyticsEvents } from '@/constants/analytics-events'
 import { useAnalytics } from '@/contexts/analytics-context'
 import { useAuth } from '@/contexts/auth-context'
+import { useBottomAccessoryVisibility } from '@/contexts/bottom-accessory-visibility-context'
 import { Layout } from '@/constants/theme'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { Ionicons } from '@expo/vector-icons'
@@ -14,6 +15,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
 import {
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   ScrollView,
   StyleSheet,
   Text,
@@ -77,6 +80,14 @@ export default function AnalyticsScreen() {
   // Same fixed navbar as Home and Profile, so the title sits at the same height.
   const contentTopPadding = insets.top + Layout.navbarHeight
   const tabBarInset = useFloatingTabBarInset()
+  // Hide the Start workout pill on scroll, like Home and Feed.
+  const bottomAccessoryVisibility = useBottomAccessoryVisibility()
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      bottomAccessoryVisibility?.reportScrollY(event.nativeEvent.contentOffset.y)
+    },
+    [bottomAccessoryVisibility],
+  )
 
   return (
     <View collapsable={false} style={styles.container}>
@@ -91,6 +102,8 @@ export default function AnalyticsScreen() {
         showsVerticalScrollIndicator={false}
         scrollIndicatorInsets={{ top: contentTopPadding, bottom: tabBarInset }}
         scrollEnabled={!strengthScrollLocked}
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
       >
         <StrengthBodyView
           embedded
