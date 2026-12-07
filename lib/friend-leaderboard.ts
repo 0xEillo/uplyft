@@ -110,7 +110,7 @@ export const DEV_MOCK_LEADERBOARD_FOLLOWEES: LeaderboardProfileFields[] = [
 ]
 
 /** Fallback score so your row lands mid-pack in the dev mock. */
-export const DEV_MOCK_LEADERBOARD_FALLBACK_SCORE = 6470
+export const DEV_MOCK_LEADERBOARD_FALLBACK_SCORE = 647
 export const DEV_MOCK_LEADERBOARD_FALLBACK_LEVEL: StrengthLevel = 'Novice'
 
 export function shouldUseDevMockLeaderboard(followingCount: number): boolean {

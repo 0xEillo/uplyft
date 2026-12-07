@@ -15,7 +15,7 @@ import {
   normaliseExerciseName,
   resolveExerciseSpecificMuscle,
   resolveExerciseStrengthGroup,
-  toLegacyStrengthScore,
+  toTenXStrengthPoints,
   type ExerciseTier,
   type OverallStrengthGroup,
   type OverallStrengthGroupBreakdown,
@@ -928,9 +928,9 @@ export async function refreshUserStrengthProfileCache(
   const strengthProfile = await buildUserStrengthProfile(supabase, userId)
   const cacheUpdate: StrengthProfileCacheUpdate = strengthProfile.overallLevel
     ? {
-        overall_strength_points: strengthProfile.overallLevel.points,
-        // Old 0-1000 scale for app versions before 1.0.33.
-        overall_strength_score: toLegacyStrengthScore(
+        overall_strength_score: strengthProfile.overallLevel.points,
+        // 0-10000 copy for app 1.0.33-1.0.36 leaderboards.
+        overall_strength_points: toTenXStrengthPoints(
           strengthProfile.overallLevel.points,
         ),
         overall_strength_level: strengthProfile.overallLevel.level,

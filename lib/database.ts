@@ -10,7 +10,7 @@ import {
 import { coerceBodyweightKg } from '@/lib/bodyweight'
 import {
   calculateStrengthScoreHistory,
-  toLegacyStrengthScore,
+  toTenXStrengthPoints,
 } from '@/lib/overall-strength-score'
 import { loadStrengthInputs } from '@/lib/strength-inputs'
 import {
@@ -347,9 +347,9 @@ const refreshProfileStrengthCache = async (userId: string) => {
   })
 
   const cachedStrength = {
-    overall_strength_points: result.score,
-    // Old 0-1000 scale for app versions before 1.0.33.
-    overall_strength_score: toLegacyStrengthScore(result.score),
+    overall_strength_score: result.score,
+    // 0-10000 copy for app 1.0.33-1.0.36 leaderboards.
+    overall_strength_points: toTenXStrengthPoints(result.score),
     overall_strength_level: result.level,
     overall_strength_progress: Math.round(result.progress),
     overall_strength_updated_at: new Date().toISOString(),

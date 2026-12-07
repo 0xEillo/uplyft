@@ -28,7 +28,7 @@ export function strengthTools({ supabase, userId }: ToolContext) {
   return {
     getStrengthOverview: tool({
       description:
-        "The user's lifter level (points out of 10000, level, progress to next level, weakest muscle group, per-group breakdown) and the rank of every standards-tracked lift: level, next level, progress, current estimated 1RM (or reps for bodyweight lifts), the exact target for the next level and the gap to it. Report points exactly as returned.",
+        "The user's lifter level (points out of 1000, level, progress to next level, weakest muscle group, per-group breakdown) and the rank of every standards-tracked lift: level, next level, progress, current estimated 1RM (or reps for bodyweight lifts), the exact target for the next level and the gap to it. Report points exactly as returned.",
       inputSchema: z.object({}),
       execute: async () => {
         const profile = await getProfile()

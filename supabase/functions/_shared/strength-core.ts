@@ -155,10 +155,10 @@ export interface StrengthScoreProjectionResult {
 // Constants
 // ---------------------------------------------------------------------------
 
-// Scores run 0-10000. Before 1.0.33 they ran 0-1000; the old-scale value is
-// still cached in profiles.overall_strength_score for older app versions.
-export const OVERALL_STRENGTH_SCORE_CAP = 10000
-export const LEGACY_STRENGTH_SCORE_SCALE = 10
+// Scores run 0-1000. App 1.0.33-1.0.36 used a 0-10000 scale and read
+// profiles.overall_strength_points, so that column is still written at 10x.
+export const OVERALL_STRENGTH_SCORE_CAP = 1000
+export const TEN_X_STRENGTH_POINTS_SCALE = 10
 
 // The displayed score may run this many points ahead of the precise score, so
 // small records can still award a whole point. Later gains pay it back.
@@ -213,11 +213,11 @@ export const STRENGTH_LEVEL_ORDER: StrengthLevel[] = [
 
 export const LEVEL_POINT_ANCHORS: Record<StrengthLevel, number> = {
   Untrained: 0,
-  Beginner: 1000,
-  Novice: 2000,
-  Intermediate: 4000,
-  Advanced: 6000,
-  Elite: 8250,
+  Beginner: 100,
+  Novice: 200,
+  Intermediate: 400,
+  Advanced: 600,
+  Elite: 825,
   'World Class': OVERALL_STRENGTH_SCORE_CAP,
 }
 
@@ -468,7 +468,7 @@ function interpolatePointsFromStandards(
   return OVERALL_STRENGTH_SCORE_CAP
 }
 
-/** Points (0-10000) for one lift, or null if it has no standards. */
+/** Points (0-1000) for one lift, or null if it has no standards. */
 export function calculateExerciseStrengthPoints(input: {
   exerciseName: string
   gender: StrengthGender
@@ -527,24 +527,28 @@ export function getStrengthLevelTargetPerformance(input: {
 // Overall score
 // ---------------------------------------------------------------------------
 
-/** Converts a score to the pre-1.0.33 0-1000 scale. */
-export function toLegacyStrengthScore(score: number): number {
-  return Math.round(score / LEGACY_STRENGTH_SCORE_SCALE)
+/**
+ * The 0-10000 value cached in profiles.overall_strength_points, which app
+ * 1.0.33-1.0.36 reads for leaderboards.
+ */
+export function toTenXStrengthPoints(score: number): number {
+  return Math.round(score * TEN_X_STRENGTH_POINTS_SCALE)
 }
 
 /**
- * Reads a cached profile score on the current scale, falling back to the
- * old-scale column for profiles not yet refreshed by 1.0.33+.
+ * Reads a cached profile score on the 0-1000 scale. Every writer since
+ * 1.0.33 fills overall_strength_score on this scale too; the 10x column is
+ * only a fallback.
  */
 export function resolveCachedStrengthPoints(profile: {
   overall_strength_points?: number | null
   overall_strength_score?: number | null
 }): number | null {
-  if (typeof profile.overall_strength_points === 'number') {
-    return profile.overall_strength_points
-  }
   if (typeof profile.overall_strength_score === 'number') {
-    return profile.overall_strength_score * LEGACY_STRENGTH_SCORE_SCALE
+    return profile.overall_strength_score
+  }
+  if (typeof profile.overall_strength_points === 'number') {
+    return Math.round(profile.overall_strength_points / TEN_X_STRENGTH_POINTS_SCALE)
   }
   return null
 }

@@ -4,7 +4,7 @@
  * app's import path stable.
  */
 export {
-  LEGACY_STRENGTH_SCORE_SCALE,
+  TEN_X_STRENGTH_POINTS_SCALE,
   LEVEL_POINT_ANCHORS,
   OVERALL_STRENGTH_SCORE_CAP,
   STRENGTH_SCORE_MAX_AHEAD,
@@ -21,7 +21,7 @@ export {
   getTrainingFrequencyWeight,
   resolveCachedStrengthPoints,
   scoreToOverallLevelProgress,
-  toLegacyStrengthScore,
+  toTenXStrengthPoints,
 } from '../supabase/functions/_shared/strength-core'
 export type {
   LatestStrengthIncreaseSession,

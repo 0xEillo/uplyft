@@ -211,7 +211,7 @@ export function useStrengthData() {
     const liveKey = `${profile.id}:${overallLevel.score}:${overallLevel.currentLevel}`
     const cachedScore = resolveCachedStrengthPoints(profile)
     const inSync =
-      profile.overall_strength_points === overallLevel.score &&
+      profile.overall_strength_score === overallLevel.score &&
       profile.overall_strength_level === overallLevel.currentLevel
     if (inSync || cacheSyncAttemptRef.current === liveKey) return
 

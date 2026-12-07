@@ -81,8 +81,8 @@ describe('strength score rebalance', () => {
     const result = score(machines)
 
     expect(result.level).toBe('Intermediate')
-    expect(result.score).toBeGreaterThanOrEqual(4000)
-    expect(result.score).toBeLessThanOrEqual(4100)
+    expect(result.score).toBeGreaterThanOrEqual(400)
+    expect(result.score).toBeLessThanOrEqual(410)
   })
 
   test('compound machines count more than isolation lifts', () => {
