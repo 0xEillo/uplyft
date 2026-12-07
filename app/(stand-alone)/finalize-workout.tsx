@@ -64,7 +64,9 @@ export default function FinalizeWorkoutScreen() {
     }
 
     hasDismissedRef.current = true
-    router.dismissTo('/(tabs)')
+    // A finished workout is queued, and only the Feed tab processes the
+    // queue (and plays the post celebration), so land there after posting.
+    router.dismissTo(isFinishingRef.current ? '/(tabs)/feed' : '/(tabs)')
   }, [router])
 
   const scrollToDescription = useCallback(() => {
