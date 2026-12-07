@@ -3,6 +3,7 @@ import * as Crypto from 'expo-crypto'
 
 import { isApiError } from '@/lib/api/errors'
 import { postWorkout, type WorkoutResponse } from '@/lib/api/post-workout'
+import { watchForRecommendedWorkout } from '@/lib/api/gym-bot-today'
 import { watchForNextObjective } from '@/lib/api/next-objective'
 import { watchForCoachComment } from '@/lib/api/workout-coach'
 import { database } from '@/lib/database'
@@ -450,6 +451,8 @@ export async function processPendingWorkoutSubmission(
     watchForCoachComment(response.createdWorkout.id)
     // It also moves Gym Bot's next-session objective on.
     watchForNextObjective(pending.userId, response.createdWorkout.id)
+    // And plans the recommended next workout on the Today tab.
+    watchForRecommendedWorkout(pending.userId, response.createdWorkout.id)
 
     safeCapture('Workout Pending Processed', {
       userId: pending.userId,

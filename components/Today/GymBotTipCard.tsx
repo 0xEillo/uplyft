@@ -1,17 +1,19 @@
 import { RepBotAvatar } from '@/components/rep-bot-avatar'
 import { TodayCard } from '@/components/Today/today-card'
 import { useThemedColors } from '@/hooks/useThemedColors'
-import type { GymBotTip } from '@/lib/gym-bot-tips'
 import { Ionicons } from '@expo/vector-icons'
 import React, { memo, useMemo } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
+
+type Tip = { title: string; body: string }
 
 /** Gym Bot's tip of the day, in the spirit of Oura's Advisor card. */
 export const GymBotTipCard = memo(function GymBotTipCard({
   tip,
   onAsk,
 }: {
-  tip: GymBotTip
+  /** Null while Gym Bot is writing today's tip. */
+  tip: Tip | null
   onAsk: () => void
 }) {
   const colors = useThemedColors()
@@ -20,14 +22,16 @@ export const GymBotTipCard = memo(function GymBotTipCard({
   return (
     <TodayCard onPress={onAsk}>
       <View style={styles.top}>
-        <RepBotAvatar size={52} liveliness="subtle" />
+        <RepBotAvatar size={52} liveliness={tip ? 'subtle' : 'loading'} />
         <View style={styles.heading}>
           <Text style={styles.eyebrow}>Gym Bot · Today’s tip</Text>
-          <Text style={styles.title}>{tip.title}</Text>
+          <Text style={styles.title}>{tip?.title ?? 'Thinking…'}</Text>
         </View>
       </View>
 
-      <Text style={styles.body}>{tip.body}</Text>
+      <Text style={[styles.body, !tip && styles.placeholder]}>
+        {tip?.body ?? 'Looking over your week to pick today’s tip.'}
+      </Text>
 
       <View style={styles.askRow}>
         <View style={styles.askPill}>
@@ -66,6 +70,9 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       fontSize: 15,
       lineHeight: 22,
       color: colors.textSecondary,
+    },
+    placeholder: {
+      color: colors.textTertiary,
     },
     askRow: {
       flexDirection: 'row',

@@ -6,8 +6,12 @@ import {
   TodayCard,
 } from '@/components/Today/today-card'
 import { useThemedColors } from '@/hooks/useThemedColors'
+import { useWeightUnits } from '@/hooks/useWeightUnits'
+import type {
+  RecommendedExercise,
+  RecommendedWorkout,
+} from '@/lib/api/gym-bot-today'
 import { haptic } from '@/lib/haptics'
-import type { RecommendedWorkout } from '@/lib/recommended-workout'
 import { Ionicons } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
 import React, { memo, useMemo } from 'react'
@@ -15,6 +19,35 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 
 /** Gym Bot's sphere gradient, slate end. */
 const GRADIENT = ['#8E9BA8', '#6A7886', '#4E5B68'] as const
+const KG_PER_LB = 0.45359237
+
+/** "4 × 6–8" (or "3 × 10" for a fixed target). */
+function setsLabel(exercise: RecommendedExercise) {
+  const reps =
+    exercise.reps_min === exercise.reps_max
+      ? `${exercise.reps_min}`
+      : `${exercise.reps_min}–${exercise.reps_max}`
+  return `${exercise.sets} × ${reps}`
+}
+
+/**
+ * Target weight in the user's current unit. Plans are made in the unit they
+ * log in; if they've switched since, convert and round to a loadable weight.
+ */
+function weightLabel(
+  exercise: RecommendedExercise,
+  planUnit: 'kg' | 'lb',
+  unit: 'kg' | 'lb',
+) {
+  if (exercise.target_weight == null) return null
+  let weight = exercise.target_weight
+  if (planUnit !== unit) {
+    const converted = unit === 'kg' ? weight * KG_PER_LB : weight / KG_PER_LB
+    const step = unit === 'kg' ? 2.5 : 5
+    weight = Math.max(step, Math.round(converted / step) * step)
+  }
+  return `${Number.isInteger(weight) ? weight : weight.toFixed(1)} ${unit}`
+}
 
 /**
  * The session Gym Bot planned after your last workout. Before you've posted
@@ -22,13 +55,31 @@ const GRADIENT = ['#8E9BA8', '#6A7886', '#4E5B68'] as const
  */
 export const NextWorkoutCard = memo(function NextWorkoutCard({
   workout,
+  isLoading,
   onStart,
 }: {
   workout: RecommendedWorkout | null
+  /** Nothing to show yet; renders a quiet placeholder instead of the empty state. */
+  isLoading?: boolean
   onStart: () => void
 }) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
+  const { weightUnit } = useWeightUnits()
+
+  if (!workout && isLoading) {
+    return (
+      <TodayCard>
+        <View style={styles.emptyRow}>
+          <RepBotAvatar size={44} liveliness="loading" />
+          <View style={styles.emptyText}>
+            <Text style={styles.emptyTitle}>Your next workout</Text>
+            <Text style={styles.emptyBody}>Gym Bot is planning your session…</Text>
+          </View>
+        </View>
+      </TodayCard>
+    )
+  }
 
   if (!workout) {
     return (
@@ -46,7 +97,7 @@ export const NextWorkoutCard = memo(function NextWorkoutCard({
     )
   }
 
-  const meta = [...workout.focus, `~${workout.estimatedMinutes} min`].join(' · ')
+  const meta = [...workout.focus, `~${workout.estimated_minutes} min`].join(' · ')
 
   return (
     <View style={styles.shadow}>
@@ -75,19 +126,23 @@ export const NextWorkoutCard = memo(function NextWorkoutCard({
         </View>
 
         <View style={styles.exercises}>
-          {workout.exercises.map((exercise) => (
-            <View key={exercise.name} style={styles.exerciseRow}>
-              <Text style={styles.exerciseName} numberOfLines={1}>
-                {exercise.name}
-              </Text>
-              <Text style={styles.exerciseSets}>
-                {exercise.sets} × {exercise.reps}
-              </Text>
-            </View>
-          ))}
+          {workout.exercises.map((exercise, index) => {
+            const weight = weightLabel(exercise, workout.unit, weightUnit)
+            return (
+              <View key={`${exercise.exercise_id}-${index}`} style={styles.exerciseRow}>
+                <Text style={styles.exerciseName} numberOfLines={1}>
+                  {exercise.name}
+                </Text>
+                <Text style={styles.exerciseSets}>
+                  {setsLabel(exercise)}
+                  {weight ? <Text style={styles.exerciseWeight}>{`  ${weight}`}</Text> : null}
+                </Text>
+              </View>
+            )
+          })}
         </View>
 
-        <Text style={styles.reason}>{workout.reason}</Text>
+        {workout.reason ? <Text style={styles.reason}>{workout.reason}</Text> : null}
 
         <TouchableOpacity
           activeOpacity={0.85}
@@ -169,6 +224,10 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       fontSize: 15,
       fontWeight: '500',
       color: '#FFFFFF',
+    },
+    exerciseWeight: {
+      color: '#FFFFFF',
+      fontWeight: '600',
     },
     exerciseSets: {
       fontSize: 14,

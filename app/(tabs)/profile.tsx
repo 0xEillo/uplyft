@@ -17,18 +17,23 @@ import { useBottomAccessoryVisibility } from '@/contexts/bottom-accessory-visibi
 import { useProfile } from '@/contexts/profile-context'
 import { useScrollToTop } from '@/contexts/scroll-to-top-context'
 import { useTheme } from '@/contexts/theme-context'
+import { useWorkoutComposer } from '@/contexts/workout-composer-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
+import { useDailyTip } from '@/hooks/useDailyTip'
+import { useRecommendedWorkout } from '@/hooks/useRecommendedWorkout'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { useUserLevel } from '@/hooks/useUserLevel'
 import { useWeightUnits } from '@/hooks/useWeightUnits'
 import { database } from '@/lib/database'
+import { localDateKey, type RecommendedWorkout } from '@/lib/api/gym-bot-today'
 import { pickDailyTip } from '@/lib/gym-bot-tips'
-import { previewRecommendedWorkout } from '@/lib/recommended-workout'
+import { buildStructuredDraftFromRoutineTemplate } from '@/lib/utils/routine-structured-draft'
 import { Ionicons } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  Alert,
   Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -82,6 +87,12 @@ export default function ProfileScreen() {
 
   const training = useTrainingWeek(user?.id)
   const { refresh: refreshTraining } = training
+  const dateKey = localDateKey(now)
+  const dailyTip = useDailyTip(user?.id, dateKey)
+  const { refresh: refreshTip } = dailyTip
+  const recommended = useRecommendedWorkout(user?.id)
+  const { refresh: refreshRecommended } = recommended
+  const { hasActiveSession, seedRoutine } = useWorkoutComposer()
 
   // The scroll-to-top context expects FlatList's scrollToOffset.
   const scrollViewRef = useRef<ScrollView>(null)
@@ -111,8 +122,17 @@ export default function ProfileScreen() {
 
   const loadAll = useCallback(async () => {
     setNow(new Date())
-    await Promise.all([loadProfileData(), refreshTraining()])
-  }, [loadProfileData, refreshTraining])
+    await Promise.all([
+      loadProfileData(),
+      refreshTraining(),
+      refreshRecommended(),
+    ])
+  }, [loadProfileData, refreshTraining, refreshRecommended])
+
+  // Today's tip follows the date (a new one appears after midnight).
+  useEffect(() => {
+    void refreshTip()
+  }, [refreshTip])
 
   useFocusEffect(
     useCallback(() => {
@@ -134,22 +154,59 @@ export default function ProfileScreen() {
     [bottomAccessoryVisibility],
   )
 
-  const tip = useMemo(
-    () => pickDailyTip(training.last7, streakWeeks, now),
-    [training.last7, streakWeeks, now],
-  )
-  const recommended = useMemo(
-    () => previewRecommendedWorkout(training.last7),
-    [training.last7],
-  )
+  // Gym Bot's tip from the server; the local rules only stand in when it
+  // can't be fetched (offline, server error).
+  const tip = useMemo(() => {
+    if (dailyTip.tip) return dailyTip.tip
+    if (dailyTip.failed) return pickDailyTip(training.last7, streakWeeks, now)
+    return null
+  }, [dailyTip.tip, dailyTip.failed, training.last7, streakWeeks, now])
 
   const openCalendar = useCallback(() => router.push('/workout-calendar'), [router])
   const openChat = useCallback(
     () => router.push({ pathname: '/chat', params: { returnToTab: 'profile' } }),
     [router],
   )
-  // UI only for now: the planned exercises aren't loaded into the composer yet.
-  const startRecommended = useCallback(() => router.push('/create-post'), [router])
+  // Loads the plan into the workout composer like a routine: exercises with
+  // their sets and rep targets; last time's weights fill in as hints.
+  const startRecommended = useCallback(() => {
+    const plan: RecommendedWorkout | null = recommended.workout
+    if (!plan) return
+    const start = () => {
+      seedRoutine({
+        title: plan.title,
+        structuredData: buildStructuredDraftFromRoutineTemplate(
+          plan.exercises.map((exercise, index) => ({
+            id: `${plan.id}-${index}`,
+            name: exercise.name,
+            orderIndex: index,
+            sets: Array.from({ length: exercise.sets }, (_, setIndex) => ({
+              setNumber: setIndex + 1,
+              repsMin: exercise.reps_min,
+              repsMax: exercise.reps_max,
+              restSeconds: null,
+            })),
+          })),
+        ),
+        selectedRoutineId: null,
+        routineSource: 'route',
+      })
+      trackEvent(AnalyticsEvents.WORKOUT_CREATE_STARTED, {
+        mode: 'recommended_workout',
+        recommendedWorkoutId: plan.id,
+      })
+      router.push('/create-post')
+    }
+    if (!hasActiveSession) return start()
+    Alert.alert(
+      'Existing Workout',
+      'Starting this workout will clear your current workout in progress. Do you want to continue?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Continue', style: 'destructive', onPress: start },
+      ],
+    )
+  }, [recommended.workout, hasActiveSession, seedRoutine, trackEvent, router])
 
   const weightKg: number | null = profile?.weight_kg ?? null
   const quickActions = useMemo(
@@ -267,9 +324,11 @@ export default function ProfileScreen() {
           <WeekStrip days={training.weekDays} onOpenCalendar={openCalendar} />
           <QuickActions actions={quickActions} />
           <GymBotTipCard tip={tip} onAsk={openChat} />
-          {!training.isLoading && (
-            <NextWorkoutCard workout={recommended} onStart={startRecommended} />
-          )}
+          <NextWorkoutCard
+            workout={recommended.workout}
+            isLoading={!recommended.isLoaded}
+            onStart={startRecommended}
+          />
           <Last7DaysCard summary={training.last7} />
         </View>
       </ScrollView>

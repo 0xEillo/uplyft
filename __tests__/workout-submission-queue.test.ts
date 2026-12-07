@@ -28,6 +28,10 @@ jest.mock('@/lib/api/next-objective', () => ({
   watchForNextObjective: jest.fn(() => () => {}),
 }))
 
+jest.mock('@/lib/api/gym-bot-today', () => ({
+  watchForRecommendedWorkout: jest.fn(() => () => {}),
+}))
+
 jest.mock('@/lib/api/post-workout', () => ({
   postWorkout: jest.fn(),
 }))

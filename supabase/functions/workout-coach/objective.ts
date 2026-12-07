@@ -29,8 +29,8 @@ const COMEBACK_DAYS = 21
 export const OBJECTIVE_COLUMNS =
   'id, exercise_id, exercise_name, weight, unit, reps, kind, status, based_on_workout_id, created_at'
 
-type SetRow = { reps: number | null; weight: number | null; is_warmup: boolean | null }
-type SessionRow = {
+export type SetRow = { reps: number | null; weight: number | null; is_warmup: boolean | null }
+export type SessionRow = {
   id: string
   date: string
   raw_text: string | null
@@ -49,7 +49,7 @@ type LiftSession = {
   e1rm: number
 }
 
-type Lift = {
+export type Lift = {
   exerciseId: string
   name: string
   sessions: LiftSession[] // oldest first
@@ -160,7 +160,7 @@ async function loadRecentSessions(service: SupabaseClient, userId: string) {
   return (data ?? []) as SessionRow[]
 }
 
-async function loadActiveObjective(service: SupabaseClient, userId: string) {
+export async function loadActiveObjective(service: SupabaseClient, userId: string) {
   const { data } = await (service as any)
     .from('next_session_objectives')
     .select(OBJECTIVE_COLUMNS)
@@ -225,7 +225,7 @@ async function settleObjective(
   log('Objective settled', { id: objective.id, status })
 }
 
-function isWorkingSet(set: SetRow) {
+export function isWorkingSet(set: SetRow) {
   return !set.is_warmup && (set.weight ?? 0) > 0 && (set.reps ?? 0) > 0
 }
 
@@ -233,7 +233,7 @@ function isWorkingSet(set: SetRow) {
 // Lifts and targets (the maths)
 // ---------------------------------------------------------------------------
 
-function buildLifts(sessions: SessionRow[], unit: WeightUnit): Lift[] {
+export function buildLifts(sessions: SessionRow[], unit: WeightUnit): Lift[] {
   const lifts = new Map<string, Lift>()
   for (const session of sessions) {
     for (const we of session.workout_exercises) {
@@ -293,7 +293,7 @@ function buildCandidates(lifts: Lift[], unit: WeightUnit): Candidate[] {
  * The few targets worth offering. All loadable (rounded to the unit's
  * increment) and modest: one rep or one plate jump, never a max attempt.
  */
-function targetOptions(
+export function targetOptions(
   lift: Lift,
   [low, high]: [number, number],
   daysSinceLast: number,
@@ -330,7 +330,7 @@ function targetOptions(
   return dedupe(options)
 }
 
-function typicalRepRange(lift: Lift): [number, number] {
+export function typicalRepRange(lift: Lift): [number, number] {
   const reps = lift.sessions.slice(-6).map((s) => s.top.reps).sort((a, b) => a - b)
   const median = reps[Math.floor(reps.length / 2)] ?? 8
   const low = Math.max(1, Math.min(...reps, median - 2))
@@ -359,7 +359,7 @@ function roundTo(value: number, step: number) {
   return Math.max(step, Math.round(value / step) * step)
 }
 
-function fmt(value: number) {
+export function fmt(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
 }
 
@@ -375,7 +375,7 @@ function dedupe(options: TargetOption[]) {
     })
 }
 
-function guessUnitFromSessions(sessions: SessionRow[]): WeightUnit {
+export function guessUnitFromSessions(sessions: SessionRow[]): WeightUnit {
   let pounds = 0
   let kilos = 0
   for (const session of sessions.slice(-10)) {
@@ -387,7 +387,7 @@ function guessUnitFromSessions(sessions: SessionRow[]): WeightUnit {
 }
 
 /** "Bench Press (Barbell)" reads as "Bench Press" on the card. */
-function displayName(name: string) {
+export function displayName(name: string) {
   return name.replace(/\s*\((barbell)\)\s*$/i, '').trim() || name
 }
 
@@ -469,7 +469,7 @@ function fallbackChoice(candidates: Candidate[]) {
   return { candidate, option: candidate.options[0]!, reason: 'fallback' }
 }
 
-function parseJson(text: string): Record<string, unknown> | null {
+export function parseJson(text: string): Record<string, unknown> | null {
   const match = text.match(/\{[\s\S]*\}/)
   if (!match) return null
   try {

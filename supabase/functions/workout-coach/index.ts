@@ -11,6 +11,11 @@
  *   plan    Plans the "next session" objective on the home screen (see
  *           objective.ts). Also runs after every review, i.e. every saved
  *           workout; the app calls it when it has no current objective.
+ *   plan_workout  Plans the recommended next workout on the Today tab (see
+ *           next-workout.ts). Also runs after every review.
+ *   tip     Today's Gym Bot tip for the caller (see tip.ts), created if missing.
+ *   tips_batch  pg_cron, hourly (service role): morning tips for every user
+ *           whose local time is early morning.
  */
 import { z } from 'npm:zod@3.25.76'
 import { generateText, type ModelMessage } from 'npm:ai@7.0.162'
@@ -44,6 +49,8 @@ import {
   THREAD_INSTRUCTIONS,
 } from './prompt.ts'
 import { planNextObjective } from './objective.ts'
+import { planNextWorkout } from './next-workout.ts'
+import { getOrCreateTip, runTipsBatch } from './tip.ts'
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined
 
@@ -69,6 +76,20 @@ const requestSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal('plan'),
     weightUnit: z.enum(['kg', 'lb']).optional(),
+  }),
+  z.object({
+    action: z.literal('plan_workout'),
+    weightUnit: z.enum(['kg', 'lb']).optional(),
+  }),
+  z.object({
+    action: z.literal('tip'),
+    /** The user's local date. */
+    today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    /** IANA zone, e.g. Europe/London. */
+    timezone: z.string().min(1).max(64).optional(),
+  }),
+  z.object({
+    action: z.literal('tips_batch'),
   }),
 ])
 
@@ -111,6 +132,40 @@ Deno.serve(async (req) => {
 
     const service = createServiceClient()
 
+    if (payload.action === 'tips_batch') {
+      if (caller.kind !== 'service') return errorResponse(403, 'Scheduler only')
+      const batch = runTipsBatch({ service, log })
+      if (typeof EdgeRuntime !== 'undefined') {
+        EdgeRuntime.waitUntil(batch.catch((error) => log('Tips batch failed', String(error))))
+        return jsonResponse({ accepted: true }, { status: 202 })
+      }
+      return jsonResponse(await batch)
+    }
+
+    if (payload.action === 'tip') {
+      if (caller.kind !== 'user') return errorResponse(403, 'Tips need a user')
+      const tip = await getOrCreateTip({
+        service,
+        userId: caller.userId,
+        localDate: payload.today,
+        timezone: payload.timezone,
+        log,
+      })
+      return jsonResponse({ tip })
+    }
+
+    if (payload.action === 'plan_workout') {
+      if (caller.kind !== 'user') return errorResponse(403, 'Planning needs a user')
+      return jsonResponse(
+        await planNextWorkout({
+          service,
+          userId: caller.userId,
+          weightUnit: payload.weightUnit,
+          log,
+        }),
+      )
+    }
+
     if (payload.action === 'plan') {
       if (caller.kind !== 'user') return errorResponse(403, 'Planning needs a user')
       return jsonResponse(
@@ -142,6 +197,16 @@ Deno.serve(async (req) => {
         weightUnit: payload.weightUnit,
         log,
       }).catch((error) => log('Objective planning failed', String(error)))
+        // The recommended workout reuses the objective, so plan it after.
+        .then(() =>
+          planNextWorkout({
+            service,
+            userId: session.user_id,
+            weightUnit: payload.weightUnit,
+            log,
+          }),
+        )
+        .catch((error) => log('Next workout planning failed', String(error)))
       // The DB trigger only needs an acknowledgement; keep working after it.
       if (caller.kind === 'service' && typeof EdgeRuntime !== 'undefined') {
         EdgeRuntime.waitUntil(work.catch((error) => log('Review failed', String(error))))
