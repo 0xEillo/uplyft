@@ -80,7 +80,11 @@ export default function HomeScreen() {
   const { level: userLevel, score: userScore, scoreDelta } = useUserLevel(user?.id)
   const [showLevelSheet, setShowLevelSheet] = useState(false)
 
-  const [profile, setProfile] = useState<any>(contextProfile ?? null)
+  const [fetchedProfile, setFetchedProfile] = useState<any>(null)
+  // Prefer the shared profile (it follows sign-in and profile edits), and only
+  // ever show a profile that belongs to the signed-in user.
+  const profile: any =
+    [contextProfile, fetchedProfile].find((p) => p && p.id === user?.id) ?? null
   const [streakWeeks, setStreakWeeks] = useState(0)
   const [activeRoutineName, setActiveRoutineName] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
@@ -113,7 +117,7 @@ export default function HomeScreen() {
         database.stats.calculateStreak(user.id),
         database.workoutRoutines.getLatestActiveName(user.id),
       ])
-      if (profileData) setProfile(profileData)
+      if (profileData) setFetchedProfile(profileData)
       setStreakWeeks(streak.currentStreak)
       setActiveRoutineName(routineName)
     } catch (error) {
@@ -235,7 +239,8 @@ export default function HomeScreen() {
 
   const displayName =
     profile?.display_name || (profile?.user_tag ? `@${profile.user_tag}` : 'You')
-  const firstName = profile?.display_name?.trim().split(/\s+/)[0]
+  const firstName =
+    profile?.display_name?.trim().split(/\s+/)[0] || profile?.user_tag || undefined
   const headerHeight = insets.top + Layout.navbarHeight
   const dateLabel = now.toLocaleDateString(undefined, {
     weekday: 'long',
