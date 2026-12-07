@@ -204,6 +204,7 @@ Deno.serve(async (req) => {
             userId: session.user_id,
             weightUnit: payload.weightUnit,
             log,
+            onlyIfPlannedBefore: true,
           }),
         )
         .catch((error) => log('Next workout planning failed', String(error)))

@@ -115,8 +115,22 @@ export async function planNextWorkout(options: {
   weightUnit?: WeightUnit
   log: (message: string, data?: unknown) => void
   force?: boolean
+  /**
+   * Skip users who've never had a plan. The post-workout trigger sets this so
+   * we only plan for people on an app version that shows it (the app asks for
+   * their first plan on demand).
+   */
+  onlyIfPlannedBefore?: boolean
 }) {
   const { service, userId, log } = options
+
+  if (options.onlyIfPlannedBefore) {
+    const { count } = await (service as any)
+      .from('recommended_workouts')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+    if (!count) return { status: 'not_used' as const, workout: null }
+  }
 
   const sessions = await loadTrainingSessions(service, userId)
   const latest = sessions[sessions.length - 1]
