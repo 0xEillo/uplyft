@@ -1,9 +1,12 @@
-import { BodyHighlighterDual } from '@/components/BodyHighlighterDual'
-import { LevelBadge } from '@/components/LevelBadge'
 import { LifterLevelShareSheet } from '@/components/LifterLevelShareSheet'
 import { LifterLevelsSheet } from '@/components/LifterLevelsSheet'
-import { TodayCard, TodayCardHeader } from '@/components/Today/today-card'
-import { useTheme } from '@/contexts/theme-context'
+import {
+  BodyCardBars,
+  BodyCardChart,
+  BodyCardStats,
+  BODY_CARD_MAX_BARS,
+} from '@/components/Today/body-card-parts'
+import { TodayCard, TodayCardHeader, useTodayPalette } from '@/components/Today/today-card'
 import { useBodyDiagramGender } from '@/hooks/useBodyDiagramGender'
 import {
   getLevelColor,
@@ -26,7 +29,6 @@ import { useRouter } from 'expo-router'
 import React, { memo, useCallback, useMemo, useState } from 'react'
 import {
   ActivityIndicator,
-  Dimensions,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -37,13 +39,10 @@ import {
 
 export type StrengthData = ReturnType<typeof useStrengthData>
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window')
-/** Same chart size as the Last 7 days card, so swiping between them doesn't jump. */
-const BODY_FULL_HEIGHT = 360
-const BODY_SCALE = 0.7
 const PROGRESS_DELTA_WINDOW_MS = 24 * 60 * 60 * 1000
 
-const LEGEND_LEVELS: StrengthLevel[] = [
+/** Body chart colours by intensity (index = intensity - 1), after the base. */
+const RANKED_LEVELS: StrengthLevel[] = [
   'Beginner',
   'Novice',
   'Intermediate',
@@ -53,9 +52,10 @@ const LEGEND_LEVELS: StrengthLevel[] = [
 ]
 
 /**
- * The lifter level, as a Home card: level and points, progress to the next
- * level, and the body chart shaded by each muscle's strength level. Tap a
- * muscle for its standards; tap the badge for every level.
+ * The lifter level, laid out exactly like the Last 7 days card next to it:
+ * three numbers, the body chart shaded by each muscle's strength level, and
+ * the strongest muscles as bars. Tap a muscle for its standards, or the
+ * level for every level.
  */
 export const LifterLevelCard = memo(function LifterLevelCard({
   strength,
@@ -65,9 +65,9 @@ export const LifterLevelCard = memo(function LifterLevelCard({
   style?: StyleProp<ViewStyle>
 }) {
   const colors = useThemedColors()
-  const { isDark } = useTheme()
   const router = useRouter()
   const gender = useBodyDiagramGender()
+  const palette = useTodayPalette()
   const styles = useMemo(() => createStyles(colors), [colors])
   const { profile, isLoading, overallLevel, muscleGroups, exerciseData } = strength
 
@@ -82,12 +82,10 @@ export const LifterLevelCard = memo(function LifterLevelCard({
     return map
   }, [muscleGroups])
 
+  // Same untrained base as the Last 7 days chart, then the level colours.
   const bodyColors = useMemo(
-    () => [
-      isDark ? '#2A2A2A' : '#4A4A4A',
-      ...LEGEND_LEVELS.map((level) => getLevelColor(level)),
-    ],
-    [isDark],
+    () => [palette.levels[0], ...RANKED_LEVELS.map((level) => getLevelColor(level))],
+    [palette],
   )
 
   const bodyData = useMemo(() => {
@@ -101,6 +99,24 @@ export const LifterLevelCard = memo(function LifterLevelCard({
     })
     return data
   }, [muscleGroupMap])
+
+  const bars = useMemo(() => {
+    const top = [...muscleGroups]
+      .sort((a, b) => b.averageScore - a.averageScore)
+      .slice(0, BODY_CARD_MAX_BARS)
+    const maxScore = top[0]?.averageScore || 1
+    return top.map((group) => {
+      const color = getLevelColor(group.level)
+      return {
+        key: group.name,
+        label: group.name,
+        fraction: group.averageScore / maxScore,
+        color,
+        trailing: group.level,
+        trailingColor: color,
+      }
+    })
+  }, [muscleGroups])
 
   const handleBodyPartPress = useCallback(
     (bodyPart: { slug?: string }) => {
@@ -132,8 +148,7 @@ export const LifterLevelCard = memo(function LifterLevelCard({
   const nextLevel = overallLevel?.balancedNextLevel ?? null
   const levelColor = getLevelColor(level)
   // Untrained's grey reads as disabled, so use plain text until a real level.
-  const isNeutral = level === 'Untrained'
-  const accent = isNeutral ? colors.textPrimary : levelColor
+  const accent = level === 'Untrained' ? colors.textPrimary : levelColor
 
   const progressPct = useMemo(() => {
     if (!overallLevel) return 0
@@ -151,10 +166,12 @@ export const LifterLevelCard = memo(function LifterLevelCard({
   }, [overallLevel])
 
   const subtitle = overallLevel
-    ? nextLevel
-      ? `${Math.max(0, Math.ceil(LEVEL_POINT_ANCHORS[nextLevel] - overallLevel.score))} pts to ${nextLevel}`
-      : 'Top level reached'
+    ? showDelta
+      ? `+${overallLevel.progressDelta} pts from your latest session`
+      : `${muscleGroups.length} ${muscleGroups.length === 1 ? 'muscle' : 'muscles'} ranked`
     : 'Your strength, ranked'
+
+  const openLevels = () => setShowLevels(true)
 
   const renderBody = () => {
     if (isLoading && !profile) {
@@ -185,69 +202,27 @@ export const LifterLevelCard = memo(function LifterLevelCard({
 
     return (
       <>
-        <View style={styles.levelRow}>
-          <View style={styles.levelText}>
-            <Text style={[styles.levelName, { color: accent }]} numberOfLines={1}>
-              {level}
-            </Text>
-            <Text style={styles.points}>
-              <Text style={[styles.pointsValue, { color: accent }]}>
-                {Math.round(overallLevel.score)}
-              </Text>
-              {nextLevel ? ` / ${LEVEL_POINT_ANCHORS[nextLevel]}` : ''} pts
-              {showDelta ? (
-                <Text style={styles.delta}>{`  +${overallLevel.progressDelta}`}</Text>
-              ) : null}
-            </Text>
-            <View style={styles.track}>
-              <View
-                style={[
-                  styles.fill,
-                  {
-                    width: `${progressPct}%`,
-                    backgroundColor: isNeutral ? colors.textTertiary : levelColor,
-                  },
-                ]}
-              />
-            </View>
-          </View>
-          <TouchableOpacity
-            onPress={() => {
-              haptic('light')
-              setShowLevels(true)
-            }}
-            hitSlop={12}
-            accessibilityRole="button"
-            accessibilityLabel="See all lifter levels"
-          >
-            <LevelBadge
-              level={level}
-              size="large"
-              color={isNeutral ? colors.textPrimary : undefined}
-            />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.bodyClip}>
-          <View style={styles.bodyScaler}>
-            <BodyHighlighterDual
-              bodyData={bodyData}
-              gender={gender}
-              colors={bodyColors}
-              onBodyPartPress={handleBodyPartPress}
-              hiddenColor={isDark ? '#111111' : '#FFFFFF'}
-            />
-          </View>
-        </View>
-
-        <View style={styles.legend}>
-          {LEGEND_LEVELS.map((item) => (
-            <View key={item} style={styles.legendItem}>
-              <View style={[styles.legendDot, { backgroundColor: getLevelColor(item) }]} />
-              <Text style={styles.legendLabel}>{item}</Text>
-            </View>
-          ))}
-        </View>
+        <BodyCardStats
+          stats={[
+            { label: 'Level', value: level, valueColor: accent, onPress: openLevels },
+            { label: 'Points', value: String(Math.round(overallLevel.score)) },
+            nextLevel
+              ? {
+                  label: 'To next level',
+                  value: String(
+                    Math.max(0, Math.ceil(LEVEL_POINT_ANCHORS[nextLevel] - overallLevel.score)),
+                  ),
+                  unit: 'pts',
+                }
+              : { label: 'Next level', value: 'Top' },
+          ]}
+        />
+        <BodyCardChart
+          bodyData={bodyData}
+          colors={bodyColors}
+          onBodyPartPress={handleBodyPartPress}
+        />
+        <BodyCardBars bars={bars} emptyText="Your strongest muscles will show here." />
       </>
     )
   }
@@ -320,76 +295,6 @@ function EmptyState({
 
 const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
   StyleSheet.create({
-    levelRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 16,
-    },
-    levelText: {
-      flex: 1,
-    },
-    levelName: {
-      fontSize: 30,
-      fontWeight: '300',
-      letterSpacing: -0.6,
-    },
-    points: {
-      marginTop: 2,
-      fontSize: 14,
-      color: colors.textTertiary,
-      fontVariant: ['tabular-nums'],
-    },
-    pointsValue: {
-      fontWeight: '600',
-    },
-    delta: {
-      fontWeight: '600',
-      color: colors.statusSuccess,
-    },
-    track: {
-      marginTop: 10,
-      height: 4,
-      borderRadius: 2,
-      backgroundColor: colors.surfaceSubtle,
-      overflow: 'hidden',
-    },
-    fill: {
-      height: 4,
-      borderRadius: 2,
-    },
-    bodyClip: {
-      height: BODY_FULL_HEIGHT * BODY_SCALE - 16,
-      marginTop: 8,
-      alignItems: 'center',
-      justifyContent: 'center',
-      overflow: 'hidden',
-    },
-    bodyScaler: {
-      width: SCREEN_WIDTH,
-      transform: [{ scale: BODY_SCALE }],
-    },
-    legend: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      justifyContent: 'center',
-      columnGap: 14,
-      rowGap: 8,
-      marginTop: 12,
-    },
-    legendItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 5,
-    },
-    legendDot: {
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-    },
-    legendLabel: {
-      fontSize: 12,
-      color: colors.textTertiary,
-    },
     empty: {
       flex: 1,
       minHeight: 160,
