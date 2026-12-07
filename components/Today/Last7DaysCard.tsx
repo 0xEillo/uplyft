@@ -7,7 +7,14 @@ import { useThemedColors } from '@/hooks/useThemedColors'
 import { useWeightUnits } from '@/hooks/useWeightUnits'
 import { BODY_PART_TO_DATABASE_MUSCLE, type BodyPartSlug } from '@/lib/body-mapping'
 import React, { memo, useCallback, useMemo } from 'react'
-import { Dimensions, StyleSheet, Text, View } from 'react-native'
+import {
+  Dimensions,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native'
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window')
 /** BodyHighlighterDual renders ~360pt tall at full screen width. */
@@ -37,8 +44,10 @@ const SLUGS_BY_GROUP = Object.entries(BODY_PART_TO_DATABASE_MUSCLE).reduce<
  */
 export const Last7DaysCard = memo(function Last7DaysCard({
   summary,
+  style,
 }: {
   summary: Last7DaysSummary
+  style?: StyleProp<ViewStyle>
 }) {
   const colors = useThemedColors()
   const { isDark } = useTheme()
@@ -80,7 +89,7 @@ export const Last7DaysCard = memo(function Last7DaysCard({
       : String(Math.round(volume))
 
   return (
-    <TodayCard>
+    <TodayCard style={style}>
       <TodayCardHeader
         title="Last 7 days"
         subtitle={

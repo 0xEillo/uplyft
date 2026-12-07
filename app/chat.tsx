@@ -188,14 +188,8 @@ export default function ChatScreen() {
     const returnToTab = Array.isArray(params.returnToTab)
       ? params.returnToTab[0]
       : params.returnToTab
-    if (
-      returnToTab === 'index' ||
-      returnToTab === 'analytics' ||
-      returnToTab === 'feed'
-    ) {
-      if (returnToTab === 'analytics') {
-        router.dismissTo('/(tabs)/analytics')
-      } else if (returnToTab === 'feed') {
+    if (returnToTab === 'index' || returnToTab === 'feed') {
+      if (returnToTab === 'feed') {
         router.dismissTo('/(tabs)/feed')
       } else {
         router.dismissTo('/(tabs)')

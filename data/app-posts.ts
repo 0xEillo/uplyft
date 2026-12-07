@@ -119,8 +119,8 @@ export const APP_POSTS: AppPost[] = [
     createdAt: '2026-01-28T14:10:00.000Z',
     preview: 'pr_tooltip',
     badge: 'INSIGHT',
-    ctaText: 'View strength stats',
-    ctaRoute: '/(tabs)/analytics',
+    ctaText: 'View your lifter level',
+    ctaRoute: '/(tabs)',
   },
   {
     id: 'share-cards',

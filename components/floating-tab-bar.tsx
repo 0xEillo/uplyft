@@ -40,12 +40,6 @@ const TABS: TabConfig[] = [
     sf: { default: 'person.2', selected: 'person.2.fill' },
     ionicon: { default: 'people-outline', selected: 'people' },
   },
-  {
-    name: 'analytics',
-    label: 'Progress',
-    sf: { default: 'chart.bar', selected: 'chart.bar.fill' },
-    ionicon: { default: 'stats-chart-outline', selected: 'stats-chart' },
-  },
 ]
 
 function getRowBottom(safeBottom: number) {

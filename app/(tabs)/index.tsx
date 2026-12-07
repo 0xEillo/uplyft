@@ -5,7 +5,7 @@ import { useFloatingTabBarInset } from '@/components/floating-tab-bar'
 import { LevelBadge } from '@/components/LevelBadge'
 import { LifterLevelsSheet } from '@/components/LifterLevelsSheet'
 import { GymBotTipCard } from '@/components/Today/GymBotTipCard'
-import { Last7DaysCard } from '@/components/Today/Last7DaysCard'
+import { TrainingCarousel } from '@/components/Today/TrainingCarousel'
 import { NextWorkoutCard } from '@/components/Today/NextWorkoutCard'
 import { QuickActions } from '@/components/Today/QuickActions'
 import { TODAY_GUTTER, useTodayPalette } from '@/components/Today/today-card'
@@ -346,7 +346,7 @@ export default function HomeScreen() {
             isLoading={!recommended.isLoaded}
             onStart={startRecommended}
           />
-          <Last7DaysCard summary={training.last7} />
+          <TrainingCarousel summary={training.last7} />
         </View>
       </ScrollView>
 
