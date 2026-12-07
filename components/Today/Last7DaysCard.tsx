@@ -2,7 +2,6 @@ import {
   BodyCardBars,
   BodyCardChart,
   BodyCardStats,
-  BODY_CARD_MAX_BARS,
 } from '@/components/Today/body-card-parts'
 import { TodayCard, TodayCardHeader, useTodayPalette } from '@/components/Today/today-card'
 import type { Last7DaysSummary } from '@/hooks/useTrainingWeek'
@@ -62,9 +61,8 @@ export const Last7DaysCard = memo(function Last7DaysCard({
   )
 
   const bars = useMemo(() => {
-    const top = muscles.slice(0, BODY_CARD_MAX_BARS)
-    const maxSets = top[0]?.[1] ?? 1
-    return top.map(([group, sets]) => {
+    const maxSets = muscles[0]?.[1] ?? 1
+    return muscles.map(([group, sets]) => {
       const rounded = Math.round(sets)
       return {
         key: group,

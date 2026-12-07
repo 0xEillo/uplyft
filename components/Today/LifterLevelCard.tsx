@@ -4,7 +4,6 @@ import {
   BodyCardBars,
   BodyCardChart,
   BodyCardStats,
-  BODY_CARD_MAX_BARS,
 } from '@/components/Today/body-card-parts'
 import { TodayCard, TodayCardHeader, useTodayPalette } from '@/components/Today/today-card'
 import { useBodyDiagramGender } from '@/hooks/useBodyDiagramGender'
@@ -101,9 +100,7 @@ export const LifterLevelCard = memo(function LifterLevelCard({
   }, [muscleGroupMap])
 
   const bars = useMemo(() => {
-    const top = [...muscleGroups]
-      .sort((a, b) => b.averageScore - a.averageScore)
-      .slice(0, BODY_CARD_MAX_BARS)
+    const top = [...muscleGroups].sort((a, b) => b.averageScore - a.averageScore)
     const maxScore = top[0]?.averageScore || 1
     return top.map((group) => {
       const color = getLevelColor(group.level)
