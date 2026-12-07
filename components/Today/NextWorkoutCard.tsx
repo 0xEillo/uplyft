@@ -6,7 +6,6 @@ import {
   TodayCard,
 } from '@/components/Today/today-card'
 import { useThemedColors } from '@/hooks/useThemedColors'
-import { useWeightUnits } from '@/hooks/useWeightUnits'
 import type {
   RecommendedExercise,
   RecommendedWorkout,
@@ -19,7 +18,6 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 
 /** Gym Bot's sphere gradient, slate end. */
 const GRADIENT = ['#8E9BA8', '#6A7886', '#4E5B68'] as const
-const KG_PER_LB = 0.45359237
 
 /** "4 × 6–8" (or "3 × 10" for a fixed target). */
 function setsLabel(exercise: RecommendedExercise) {
@@ -30,24 +28,6 @@ function setsLabel(exercise: RecommendedExercise) {
   return `${exercise.sets} × ${reps}`
 }
 
-/**
- * Target weight in the user's current unit. Plans are made in the unit they
- * log in; if they've switched since, convert and round to a loadable weight.
- */
-function weightLabel(
-  exercise: RecommendedExercise,
-  planUnit: 'kg' | 'lb',
-  unit: 'kg' | 'lb',
-) {
-  if (exercise.target_weight == null) return null
-  let weight = exercise.target_weight
-  if (planUnit !== unit) {
-    const converted = unit === 'kg' ? weight * KG_PER_LB : weight / KG_PER_LB
-    const step = unit === 'kg' ? 2.5 : 5
-    weight = Math.max(step, Math.round(converted / step) * step)
-  }
-  return `${Number.isInteger(weight) ? weight : weight.toFixed(1)} ${unit}`
-}
 
 /**
  * The session Gym Bot planned after your last workout. Before you've posted
@@ -65,7 +45,6 @@ export const NextWorkoutCard = memo(function NextWorkoutCard({
 }) {
   const colors = useThemedColors()
   const styles = useMemo(() => createStyles(colors), [colors])
-  const { weightUnit } = useWeightUnits()
 
   if (!workout && isLoading) {
     return (
@@ -126,20 +105,14 @@ export const NextWorkoutCard = memo(function NextWorkoutCard({
         </View>
 
         <View style={styles.exercises}>
-          {workout.exercises.map((exercise, index) => {
-            const weight = weightLabel(exercise, workout.unit, weightUnit)
-            return (
-              <View key={`${exercise.exercise_id}-${index}`} style={styles.exerciseRow}>
-                <Text style={styles.exerciseName} numberOfLines={1}>
-                  {exercise.name}
-                </Text>
-                <Text style={styles.exerciseSets}>
-                  {setsLabel(exercise)}
-                  {weight ? <Text style={styles.exerciseWeight}>{`  ${weight}`}</Text> : null}
-                </Text>
-              </View>
-            )
-          })}
+          {workout.exercises.map((exercise, index) => (
+            <View key={`${exercise.exercise_id}-${index}`} style={styles.exerciseRow}>
+              <Text style={styles.exerciseName} numberOfLines={1}>
+                {exercise.name}
+              </Text>
+              <Text style={styles.exerciseSets}>{setsLabel(exercise)}</Text>
+            </View>
+          ))}
         </View>
 
         {workout.reason ? <Text style={styles.reason}>{workout.reason}</Text> : null}
@@ -224,10 +197,6 @@ const createStyles = (colors: ReturnType<typeof useThemedColors>) =>
       fontSize: 15,
       fontWeight: '500',
       color: '#FFFFFF',
-    },
-    exerciseWeight: {
-      color: '#FFFFFF',
-      fontWeight: '600',
     },
     exerciseSets: {
       fontSize: 14,
