@@ -151,19 +151,9 @@ export function FloatingTabBar({
           },
         ]}
       >
-        {/* The navbar islands sit over the frosted header; this pill sits over
-            bare content, so in light mode it needs a white tint and a soft
-            shadow to read the same. */}
-        <View style={[styles.pillShadow, !isDark && styles.pillShadowLight]}>
-          <LiquidGlassSurface
-            style={styles.pill}
-            tintColor={isDark ? undefined : 'rgba(255,255,255,0.72)'}
-            fallbackStyle={isDark ? undefined : styles.pillFallbackLight}
-            isInteractive
-          >
-            {pill}
-          </LiquidGlassSurface>
-        </View>
+        <LiquidGlassSurface style={styles.pill} isInteractive>
+          {pill}
+        </LiquidGlassSurface>
       </Animated.View>
 
       <View style={[styles.row, { bottom: rowBottom }]}>
@@ -260,19 +250,6 @@ const styles = StyleSheet.create({
   pill: {
     flex: 1,
     borderRadius: PILL_HEIGHT / 2,
-  },
-  pillShadow: {
-    flex: 1,
-    borderRadius: PILL_HEIGHT / 2,
-  },
-  pillShadowLight: {
-    shadowColor: '#000',
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  pillFallbackLight: {
-    backgroundColor: 'rgba(255,255,255,0.9)',
   },
   row: {
     position: 'absolute',
