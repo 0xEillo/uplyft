@@ -24,7 +24,7 @@ export const GymBotTipCard = memo(function GymBotTipCard({
       <View style={styles.top}>
         <RepBotAvatar size={52} liveliness={tip ? 'subtle' : 'loading'} />
         <View style={styles.heading}>
-          <Text style={styles.eyebrow}>Gym Bot · Today’s tip</Text>
+          <Text style={styles.eyebrow}>Today’s tip</Text>
           <Text style={styles.title}>{tip?.title ?? 'Thinking…'}</Text>
         </View>
       </View>
