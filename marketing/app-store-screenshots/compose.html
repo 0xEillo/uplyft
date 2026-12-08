@@ -1,0 +1,126 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 100vw; height: 100vh; overflow: hidden; position: relative;
+    background: #F3F2EE;
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1 {
+    position: absolute; left: 0; right: 0; margin: 0; text-align: center;
+    color: #0E0F11; font-weight: 500; letter-spacing: -0.022em; line-height: 1.1;
+  }
+  .phone { position: absolute; background: #0B0B0C; box-shadow: 0 40px 90px rgba(20,24,30,.16), 0 8px 24px rgba(20,24,30,.10); }
+  .phone::before { /* titanium edge */
+    content: ""; position: absolute; inset: 0; border-radius: inherit;
+    box-shadow: inset 0 0 0 3px #2A2B2E, inset 0 0 0 5px #0B0B0C;
+  }
+  .phone img { position: absolute; display: block; }
+  .btn { position: absolute; background: #1A1B1D; border-radius: 4px; }
+  svg.bot { position: absolute; overflow: visible; }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<div class="phone" id="phone"><img id="shot"></div>
+<script>
+// Slides in App Store order. Each orb on a slide's right edge reappears on the
+// next slide's left edge at the same height, so the set reads as one strip.
+const ORDER = [
+  ["home",      "Your AI gym coach,<br>in your pocket",     "home.png"],
+  ["log",       "Log every set<br>in seconds",              "log.png"],
+  ["chat",      "Ask anything about<br>your training",      "chat.png"],
+  ["plan",      "Workouts built<br>around you",             "plan.png"],
+  ["next",      "Your next session,<br>planned for you",    "recommended.png"],
+  ["strength",  "See your strength,<br>muscle by muscle",   "lifter-card.png"],
+  ["levels",    "Climb from Beginner<br>to World Class",    "levels.png"],
+  ["exercises", "670+ exercises,<br>all with guides",       "picker.png"],
+];
+const SEAMS = [ // orb shared between slide i and i+1
+  { y: 0.80, s: 0.28, look: [0.0, -0.5], rot: -12 },
+  { y: 0.37, s: 0.22, look: [0.0, 0.3], rot: 16 },
+  { y: 0.87, s: 0.28, look: [0.0, -0.4], rot: -8, happy: true },
+  { y: 0.47, s: 0.20, look: [0.0, 0.0], rot: 10 },
+  { y: 0.83, s: 0.26, look: [0.0, -0.4], rot: -16 },
+  { y: 0.40, s: 0.22, look: [0.0, 0.2], rot: 12, happy: true },
+  { y: 0.86, s: 0.28, look: [0.0, -0.3], rot: -10 },
+];
+const SLIDES = {};
+ORDER.forEach(([k, title, shot], i) => {
+  const bots = [];
+  if (i > 0) bots.push({ ...SEAMS[i - 1], x: 0 });
+  if (i < ORDER.length - 1) bots.push({ ...SEAMS[i], x: 1 });
+  if (i === 0) bots.push({ x: 0, y: 0.52, s: 0.18, look: [0, 0], rot: 14 });
+  if (i === ORDER.length - 1) bots.push({ x: 1, y: 0.45, s: 0.20, look: [0, 0.2], rot: -14, happy: true });
+  SLIDES[k] = { title, shot, bots };
+});
+
+const key = location.hash.slice(1) || "home";
+const slide = SLIDES[key];
+const W = window.innerWidth, H = window.innerHeight;
+const u = W / 1320; // design unit
+
+// Headline
+const title = document.getElementById("title");
+title.innerHTML = slide.title;
+title.style.fontSize = (112 * u) + "px";
+title.style.top = (H * 0.068) + "px";
+
+// Phone, sized from the bottom up so it sits like the reference layout.
+const screenW = 972 * u;
+const screenH = screenW * (2868 / 1320);
+const bezel = 24 * u;
+const phoneW = screenW + bezel * 2, phoneH = screenH + bezel * 2;
+const phoneTop = H - phoneH - 86 * u;
+const phoneLeft = (W - phoneW) / 2;
+const phone = document.getElementById("phone");
+Object.assign(phone.style, { width: phoneW + "px", height: phoneH + "px", left: phoneLeft + "px", top: phoneTop + "px", borderRadius: (150 * u) + "px" });
+const shot = document.getElementById("shot");
+Object.assign(shot.style, { left: bezel + "px", top: bezel + "px", width: screenW + "px", height: screenH + "px", borderRadius: (128 * u) + "px" });
+shot.src = "raw/" + slide.shot;
+// side buttons
+[[-1, 0.17, 0.05], [-1, 0.25, 0.085], [-1, 0.355, 0.085], [1, 0.27, 0.13]].forEach(([side, y, h]) => {
+  const b = document.createElement("div"); b.className = "btn";
+  Object.assign(b.style, { width: (7 * u) + "px", height: (phoneH * h) + "px", top: (phoneTop + phoneH * y) + "px",
+    left: side < 0 ? (phoneLeft - 6 * u) + "px" : (phoneLeft + phoneW - 1 * u) + "px" });
+  document.body.insertBefore(b, phone);
+});
+
+// Gym Bot orb, drawn to match the in-app avatar: cream top, slate body, cut-out eyes.
+let n = 0;
+function bot({ x, y, s, look = [0, 0], rot = 0, happy = false }) {
+  const size = W * s, id = "g" + (n++);
+  const ex = look[0] * 9, ey = look[1] * 9;
+  const eyes = happy
+    ? `<path d="M ${30 + ex} ${44 + ey} q 6 -8 12 0" stroke="#11161C" stroke-width="5.5" fill="none" stroke-linecap="round"/>
+       <path d="M ${56 + ex} ${44 + ey} q 6 -8 12 0" stroke="#11161C" stroke-width="5.5" fill="none" stroke-linecap="round"/>`
+    : `<rect x="${32 + ex}" y="${33 + ey}" width="8.5" height="19" rx="4.25" fill="#11161C" transform="rotate(-24 ${36 + ex} ${42 + ey})"/>
+       <rect x="${58 + ex}" y="${31 + ey}" width="8.5" height="19" rx="4.25" fill="#11161C" transform="rotate(-24 ${62 + ex} ${40 + ey})"/>`;
+  const el = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  el.setAttribute("class", "bot");
+  el.setAttribute("viewBox", "0 0 100 100");
+  Object.assign(el.style, { width: size + "px", height: size + "px", left: (W * x - size / 2) + "px", top: (H * y - size / 2) + "px", transform: `rotate(${rot}deg)` });
+  el.innerHTML = `
+    <defs>
+      <linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#FBF5DC"/><stop offset="0.36" stop-color="#E6E1CF"/>
+        <stop offset="0.5" stop-color="#9DA8B4"/><stop offset="1" stop-color="#4C5866"/>
+      </linearGradient>
+      <radialGradient id="${id}h" cx="0.42" cy="0.18" r="0.5">
+        <stop offset="0" stop-color="#FFFBEA" stop-opacity="0.9"/><stop offset="1" stop-color="#FFFBEA" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="${id}s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#1E2630" flood-opacity="0.22"/></filter>
+    </defs>
+    <g filter="url(#${id}s)"><circle cx="50" cy="50" r="46" fill="url(#${id}b)"/></g>
+    <circle cx="50" cy="50" r="46" fill="url(#${id}h)"/>
+    ${eyes}`;
+  document.body.appendChild(el);
+}
+slide.bots.forEach(bot);
+</script>
+</body>
+</html>
