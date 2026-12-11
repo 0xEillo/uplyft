@@ -1,3 +1,4 @@
+import { PerfProfiler } from '@/lib/perf/interaction-probe'
 import { LiquidGlassSurface } from '@/components/liquid-glass-surface'
 import { useRestTimerRemainingSeconds } from '@/contexts/rest-timer-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
@@ -111,7 +112,11 @@ function formatTime(seconds: number): string {
 /** Subscribes to the rest countdown so only this label re-renders per tick. */
 function RestTimerRemainingText({ style }: { style: StyleProp<TextStyle> }) {
   const remainingSeconds = useRestTimerRemainingSeconds()
-  return <Text style={style}>{formatTime(remainingSeconds)}</Text>
+  return (
+    <PerfProfiler id="Tick">
+      <Text style={style}>{formatTime(remainingSeconds)}</Text>
+    </PerfProfiler>
+  )
 }
 
 export function EditorToolbar({

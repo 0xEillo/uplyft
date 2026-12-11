@@ -4,7 +4,6 @@ import React, {
   useContext,
   useEffect,
   useMemo,
-  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
@@ -22,6 +21,7 @@ import {
   createEmptyWorkoutComposerSession,
   getWorkoutComposerElapsedSeconds,
   hasActiveWorkoutComposerSession,
+  type WorkoutComposerAction,
   type WorkoutComposerDraftPatch,
   type WorkoutComposerDraftState,
   type WorkoutComposerReviewPatch,
@@ -86,6 +86,58 @@ const WorkoutComposerContext = createContext<
   WorkoutComposerContextValue | undefined
 >(undefined)
 
+/**
+ * The session lives in a small external store (not React state) so screens can
+ * subscribe to just the slice they render via `useWorkoutComposerSelector`.
+ * Typing a rep only re-renders the components that read the edited data,
+ * instead of every screen that touches the workout (Home, the tab bar, the
+ * whole logging screen...).
+ */
+interface WorkoutComposerStore {
+  getState: () => WorkoutComposerSession
+  dispatch: (action: WorkoutComposerAction) => void
+  subscribe: (listener: () => void) => () => void
+}
+
+function createWorkoutComposerStore(): WorkoutComposerStore {
+  let state = createEmptyWorkoutComposerSession()
+  const listeners = new Set<() => void>()
+  return {
+    getState: () => state,
+    dispatch: (action) => {
+      const next = workoutComposerReducer(state, action)
+      if (next === state) return
+      state = next
+      listeners.forEach((listener) => listener())
+    },
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+  }
+}
+
+/** Stable actions; never changes identity, so it never re-renders anyone. */
+export interface WorkoutComposerActions {
+  getSession: () => WorkoutComposerSession
+  getElapsedSeconds: () => number
+  updateDraft: WorkoutComposerContextValue['updateDraft']
+  updateReview: WorkoutComposerContextValue['updateReview']
+  seedRoutine: WorkoutComposerContextValue['seedRoutine']
+  enterReview: WorkoutComposerContextValue['enterReview']
+  returnToEditing: WorkoutComposerContextValue['returnToEditing']
+  discardSession: WorkoutComposerContextValue['discardSession']
+  enqueueCurrentSession: WorkoutComposerContextValue['enqueueCurrentSession']
+}
+
+const WorkoutComposerStoreContext = createContext<{
+  store: WorkoutComposerStore
+  hydratedStore: { get: () => boolean; subscribe: (l: () => void) => () => void }
+  actions: WorkoutComposerActions
+} | null>(null)
+
 interface ElapsedSecondsStore {
   get: () => number
   set: (value: number) => void
@@ -127,21 +179,47 @@ export function WorkoutComposerProvider({
     stopWorkoutActivity,
     updateWorkoutActivity,
   } = useLiveActivity()
-  const [session, dispatch] = useReducer(
-    workoutComposerReducer,
-    undefined,
-    createEmptyWorkoutComposerSession,
+  const [store] = useState(createWorkoutComposerStore)
+  const dispatch = store.dispatch
+  const session = useSyncExternalStore(store.subscribe, store.getState)
+  const [hasHydrated, setHasHydratedState] = useState(false)
+  const [hydratedStore] = useState(() => {
+    let value = false
+    const listeners = new Set<() => void>()
+    return {
+      get: () => value,
+      set: (next: boolean) => {
+        value = next
+        listeners.forEach((l) => l())
+      },
+      subscribe: (l: () => void) => {
+        listeners.add(l)
+        return () => {
+          listeners.delete(l)
+        }
+      },
+    }
+  })
+  const setHasHydrated = useCallback(
+    (value: boolean) => {
+      hydratedStore.set(value)
+      setHasHydratedState(value)
+    },
+    [hydratedStore],
   )
-  const [hasHydrated, setHasHydrated] = useState(false)
   const [nowMs, setNowMs] = useState(Date.now())
-  const sessionRef = useRef(session)
+  // The store always holds the latest session (dispatch is synchronous).
+  const sessionRef = useMemo(
+    () => ({
+      get current() {
+        return store.getState()
+      },
+    }),
+    [store],
+  )
   const hasStartedActivityRef = useRef(false)
   const isEnqueueingRef = useRef(false)
   const persistTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    sessionRef.current = session
-  }, [session])
 
   useEffect(() => {
     let cancelled = false
@@ -159,13 +237,13 @@ export function WorkoutComposerProvider({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [dispatch, setHasHydrated])
 
   useEffect(() => {
     return subscribeToWorkoutComposerSessionRestored((restoredSession) => {
       dispatch({ type: 'hydrate', session: restoredSession })
     })
-  }, [])
+  }, [dispatch])
 
   useEffect(() => {
     if (!hasHydrated) {
@@ -212,7 +290,7 @@ export function WorkoutComposerProvider({
   }, [elapsedStore, elapsedSeconds])
   const getElapsedSeconds = useCallback(
     () => getWorkoutComposerElapsedSeconds(sessionRef.current, Date.now()),
-    [],
+    [sessionRef],
   )
   const hasActiveSession = hasActiveWorkoutComposerSession(session)
   const canReview = canReviewWorkoutComposerSession(session)
@@ -250,19 +328,17 @@ export function WorkoutComposerProvider({
     const patch =
       typeof update === 'function' ? update(currentDraft) : update
 
-    const action = {
-      type: 'update_draft' as const,
+    // The store applies the reducer synchronously, so a functional update
+    // issued before React commits - e.g. async history placeholders landing
+    // while the user types - builds on the newest draft instead of
+    // overwriting the keystroke.
+    dispatch({
+      type: 'update_draft',
       patch,
       now: Date.now(),
       nowIso: new Date().toISOString(),
-    }
-    // Track the latest state eagerly (the reducer is pure) so a functional
-    // update issued before React commits - e.g. async history placeholders
-    // landing while the user types - builds on the newest draft instead of
-    // overwriting the keystroke.
-    sessionRef.current = workoutComposerReducer(sessionRef.current, action)
-    dispatch(action)
-  }, [])
+    })
+  }, [dispatch, sessionRef])
 
   const updateReview = useCallback<
     WorkoutComposerContextValue['updateReview']
@@ -276,7 +352,7 @@ export function WorkoutComposerProvider({
       patch,
       now: Date.now(),
     })
-  }, [])
+  }, [dispatch, sessionRef])
 
   const seedRoutine = useCallback((input: SeedRoutineInput) => {
     dispatch({
@@ -289,7 +365,7 @@ export function WorkoutComposerProvider({
       now: Date.now(),
       nowIso: new Date().toISOString(),
     })
-  }, [])
+  }, [dispatch])
 
   const enterReview = useCallback(() => {
     const currentSession = sessionRef.current
@@ -305,7 +381,7 @@ export function WorkoutComposerProvider({
     })
 
     return true
-  }, [])
+  }, [dispatch, sessionRef])
 
   const returnToEditing = useCallback(() => {
     if (!hasActiveWorkoutComposerSession(sessionRef.current)) {
@@ -316,12 +392,12 @@ export function WorkoutComposerProvider({
       type: 'return_to_editing',
       now: Date.now(),
     })
-  }, [])
+  }, [dispatch, sessionRef])
 
   const discardSession = useCallback(() => {
     dispatch({ type: 'discard' })
     void clearStoredWorkoutComposerSession()
-  }, [])
+  }, [dispatch])
 
   const enqueueCurrentSession = useCallback(async () => {
     if (!user) {
@@ -356,7 +432,7 @@ export function WorkoutComposerProvider({
     } finally {
       endSingleFlight(isEnqueueingRef)
     }
-  }, [user, weightUnit])
+  }, [dispatch, sessionRef, user, weightUnit])
 
   const value = useMemo<WorkoutComposerContextValue>(
     () => ({
@@ -395,13 +471,93 @@ export function WorkoutComposerProvider({
     ],
   )
 
-  return (
-    <WorkoutComposerContext.Provider value={value}>
-      <WorkoutElapsedSecondsContext.Provider value={elapsedStore}>
-        {children}
-      </WorkoutElapsedSecondsContext.Provider>
-    </WorkoutComposerContext.Provider>
+  // Stable for the provider's lifetime; enqueue reads the latest user/unit.
+  const enqueueRef = useRef(enqueueCurrentSession)
+  enqueueRef.current = enqueueCurrentSession
+  const storeValue = useMemo(
+    () => ({
+      store,
+      hydratedStore,
+      actions: {
+        getSession: store.getState,
+        getElapsedSeconds,
+        updateDraft,
+        updateReview,
+        seedRoutine,
+        enterReview,
+        returnToEditing,
+        discardSession,
+        enqueueCurrentSession: () => enqueueRef.current(),
+      } satisfies WorkoutComposerActions,
+    }),
+    // All of these are stable callbacks; listed for completeness.
+    [
+      store,
+      hydratedStore,
+      getElapsedSeconds,
+      updateDraft,
+      updateReview,
+      seedRoutine,
+      enterReview,
+      returnToEditing,
+      discardSession,
+    ],
   )
+
+  return (
+    <WorkoutComposerStoreContext.Provider value={storeValue}>
+      <WorkoutComposerContext.Provider value={value}>
+        <WorkoutElapsedSecondsContext.Provider value={elapsedStore}>
+          {children}
+        </WorkoutElapsedSecondsContext.Provider>
+      </WorkoutComposerContext.Provider>
+    </WorkoutComposerStoreContext.Provider>
+  )
+}
+
+function useComposerStoreContext() {
+  const context = useContext(WorkoutComposerStoreContext)
+  if (!context) {
+    throw new Error(
+      'Workout composer hooks must be used within a WorkoutComposerProvider',
+    )
+  }
+  return context
+}
+
+/**
+ * Workout composer actions only. The returned object never changes, so using
+ * it never re-renders the caller. Prefer this plus `useWorkoutComposerSelector`
+ * over `useWorkoutComposer()` in anything that stays mounted while logging.
+ */
+export function useWorkoutComposerActions(): WorkoutComposerActions {
+  return useComposerStoreContext().actions
+}
+
+/**
+ * Subscribe to one derived value of the workout session. The caller only
+ * re-renders when the selected value changes (compared with Object.is), so
+ * select primitives or stable sub-objects, not freshly built ones.
+ */
+export function useWorkoutComposerSelector<T>(
+  selector: (session: WorkoutComposerSession) => T,
+): T {
+  const { store } = useComposerStoreContext()
+  return useSyncExternalStore(store.subscribe, () => selector(store.getState()))
+}
+
+/** Whether the persisted session has been loaded from disk yet. */
+export function useWorkoutComposerHydrated(): boolean {
+  const { hydratedStore } = useComposerStoreContext()
+  return useSyncExternalStore(hydratedStore.subscribe, hydratedStore.get)
+}
+
+/** Selector helper: true while a workout is in progress. */
+export const selectHasActiveSession = hasActiveWorkoutComposerSession
+
+/** Selector helper: true while on the review/finalize step. */
+export function selectIsReviewing(session: WorkoutComposerSession): boolean {
+  return session.stage === 'reviewing' || session.stage === 'enqueueing'
 }
 
 export function useWorkoutComposer() {

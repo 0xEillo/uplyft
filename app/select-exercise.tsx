@@ -1,3 +1,4 @@
+import { PerfProfiler } from '@/lib/perf/interaction-probe'
 import { EmptyState } from '@/components/EmptyState'
 import { ExerciseMediaThumbnail } from '@/components/ExerciseMedia'
 import { LiquidGlassSurface } from '@/components/liquid-glass-surface'
@@ -66,6 +67,11 @@ const GRID_ITEM_WIDTH =
   (SCREEN_WIDTH - HORIZONTAL_PADDING * 2 - CARD_GAP) / COLUMN_COUNT
 // Fallback in case the native stack never emits `transitionEnd`.
 const DEFERRED_CONTENT_FALLBACK_MS = 450
+/** Muscle chip bodies on screen when the picker opens. */
+const MUSCLE_BODIES_FIRST_BATCH = 2
+const MUSCLE_BODIES_PER_FRAME = 2
+// Stable reference: a fresh object each render re-renders the whole list.
+const MAINTAIN_POSITION_DISABLED = { disabled: true } as const
 const MUSCLE_HIGHLIGHT_COLORS = ['#EF4444']
 const MUSCLE_BORDER_COLOR = '#D1D5DB'
 const FAVORITE_COLOR = '#F43F5E'
@@ -391,7 +397,15 @@ const MuscleFilterChip = memo(function MuscleFilterChip({
   )
 })
 
-export default function SelectExerciseScreen() {
+export default function SelectExerciseScreenProfiled() {
+  return (
+    <PerfProfiler id="SelectExercise">
+      <SelectExerciseScreen />
+    </PerfProfiler>
+  )
+}
+
+function SelectExerciseScreen() {
   const colors = useThemedColors()
   const router = useRouter()
   const { currentExerciseName, initialSearchQuery, initialMuscleGroup, initialEquipment, exploreMode } = useLocalSearchParams<{
@@ -403,6 +417,7 @@ export default function SelectExerciseScreen() {
   }>()
   const { callCallback, clearCallback } = useExerciseSelection()
   const { user } = useAuth()
+  const userId = user?.id
 
   const isExploreMode = exploreMode === 'true'
 
@@ -444,15 +459,29 @@ export default function SelectExerciseScreen() {
   const selectionCommittedRef = useRef(false)
   const navigation = useNavigation()
 
-  // The muscle chips render ~a dozen full-body SVGs. Mount them once the push
-  // transition has finished so opening the screen stays instant.
-  const [showMuscleBodies, setShowMuscleBodies] = useState(false)
+  // The muscle chips render ~a dozen full-body SVGs (~80 paths each). Mount
+  // them once the push transition has finished, and only a couple per frame:
+  // all at once is a ~230ms commit that swallows the user's first tap.
+  const [revealedMuscleBodies, setRevealedMuscleBodies] = useState(0)
+  const muscleChipCountRef = useRef(0)
   useEffect(() => {
-    let done = false
+    let started = false
+    let frame: number | null = null
+    let count = 0
+    const step = () => {
+      const total = muscleChipCountRef.current
+      // Muscle groups not loaded yet: just let them all render when they are.
+      count =
+        total === 0
+          ? Number.MAX_SAFE_INTEGER
+          : count + (count === 0 ? MUSCLE_BODIES_FIRST_BATCH : MUSCLE_BODIES_PER_FRAME)
+      setRevealedMuscleBodies(count)
+      frame = count < total ? requestAnimationFrame(step) : null
+    }
     const reveal = () => {
-      if (done) return
-      done = true
-      setShowMuscleBodies(true)
+      if (started) return
+      started = true
+      step()
     }
     const unsubscribe = navigation.addListener(
       // Native stack event; not part of the generic navigation event map.
@@ -461,7 +490,8 @@ export default function SelectExerciseScreen() {
     )
     const fallback = setTimeout(reveal, DEFERRED_CONTENT_FALLBACK_MS)
     return () => {
-      done = true
+      started = true
+      if (frame !== null) cancelAnimationFrame(frame)
       unsubscribe()
       clearTimeout(fallback)
     }
@@ -478,10 +508,10 @@ export default function SelectExerciseScreen() {
     loadExercises,
   } = useExercises({
     initialLoad: true,
-    userId: user?.id,
+    userId,
   })
   const { favoriteExerciseIds, toggleFavoriteExercise } = useFavoriteExercises(
-    user?.id,
+    userId,
   )
 
   // Refresh exercises when screen is focused (to pick up new creations)
@@ -519,6 +549,9 @@ export default function SelectExerciseScreen() {
       isMuscleFilterAvailable(chip.group, availableMuscleGroups),
     )
   }, [muscleGroups, selectedMuscleGroupSet])
+  useEffect(() => {
+    muscleChipCountRef.current = visibleMuscleChips.length
+  }, [visibleMuscleChips.length])
   // Memoized filtered results with fuzzy search
   const filteredExercises = useMemo(() => {
     let result = exercises
@@ -552,8 +585,8 @@ export default function SelectExerciseScreen() {
     }
 
     // Apply "Yours" filter - show only exercises created by current user
-    if (showOnlyMine && user?.id) {
-      result = result.filter((e) => e.created_by === user.id)
+    if (showOnlyMine && userId) {
+      result = result.filter((e) => e.created_by === userId)
     }
 
     if (showOnlyFavorites) {
@@ -572,7 +605,7 @@ export default function SelectExerciseScreen() {
     showOnlyMine,
     showOnlyFavorites,
     favoriteExerciseIds,
-    user?.id,
+    userId,
   ])
 
   // Scroll to top when search results change
@@ -649,21 +682,23 @@ export default function SelectExerciseScreen() {
         })
         // Warm the "last time" set history while the user keeps picking, so
         // placeholders are ready the moment the exercises are added.
-        if (user?.id) {
-          prefetchLastPerformanceForExercise(user.id, exercise.name)
+        if (userId) {
+          prefetchLastPerformanceForExercise(userId, exercise.name)
         }
       } else {
         // Single select mode (return immediately)
         if (selectionCommittedRef.current) return
         selectionCommittedRef.current = true
-        if (user?.id) {
-          prefetchLastPerformanceForExercise(user.id, exercise.name)
+        if (userId) {
+          prefetchLastPerformanceForExercise(userId, exercise.name)
         }
-        callCallback(exercise)
+        // Pop first so the native slide-back starts right away; the caller
+        // renders the new exercise on the next frame, under the sliding picker.
         router.back()
+        requestAnimationFrame(() => callCallback(exercise))
       }
     },
-    [callCallback, router, isMultiSelect, isExploreMode, user?.id],
+    [callCallback, router, isMultiSelect, isExploreMode, userId],
   )
 
   const handleOpenInfo = useCallback(
@@ -681,8 +716,10 @@ export default function SelectExerciseScreen() {
 
     const selectedExercises = exercises.filter((e) => selectedIds.has(e.id))
     selectionCommittedRef.current = true
-    callCallback(selectedExercises)
+    // Pop first so the native slide-back starts right away; the logger renders
+    // the new exercises on the next frame, under the sliding picker.
     router.back()
+    requestAnimationFrame(() => callCallback(selectedExercises))
   }, [selectedIds, exercises, callCallback, router])
 
   const handleDeselectAll = useCallback(() => {
@@ -849,8 +886,8 @@ export default function SelectExerciseScreen() {
     }
 
     // Apply "Yours" filter
-    if (showOnlyMine && user?.id) {
-      result = result.filter((e) => e.created_by === user.id)
+    if (showOnlyMine && userId) {
+      result = result.filter((e) => e.created_by === userId)
     }
 
     if (showOnlyFavorites) {
@@ -869,7 +906,7 @@ export default function SelectExerciseScreen() {
     showOnlyMine,
     showOnlyFavorites,
     favoriteExerciseIds,
-    user?.id,
+    userId,
   ])
 
   // Show recent performed section if there are matching recent exercises
@@ -950,6 +987,9 @@ export default function SelectExerciseScreen() {
             keyExtractor={keyExtractor}
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.recentScrollContainer}
+            // Nested lists need this too, or the first tap while searching
+            // only dismisses the keyboard.
+            keyboardShouldPersistTaps="handled"
           />
         </View>
       </View>
@@ -1112,6 +1152,7 @@ export default function SelectExerciseScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           style={styles.muscleFilterScrollView}
           contentContainerStyle={styles.muscleFilterContainer}
         >
@@ -1143,14 +1184,14 @@ export default function SelectExerciseScreen() {
               color={showOnlyFavorites ? FAVORITE_COLOR : colors.textSecondary}
             />
           </TouchableOpacity>
-          {visibleMuscleChips.map((chipData) => (
+          {visibleMuscleChips.map((chipData, index) => (
             <MuscleFilterChip
               key={chipData.group}
               chipData={chipData}
               isSelected={selectedMuscleGroupSet.has(chipData.group)}
               onToggle={toggleMuscleGroup}
               brandPrimary={colors.brandPrimary}
-              showBody={showMuscleBodies}
+              showBody={index < revealedMuscleBodies}
             />
           ))}
         </ScrollView>
@@ -1162,6 +1203,7 @@ export default function SelectExerciseScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
               style={styles.filterScrollView}
               contentContainerStyle={styles.filterContainer}
             >
@@ -1201,6 +1243,7 @@ export default function SelectExerciseScreen() {
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
                 style={styles.filterScrollView}
                 contentContainerStyle={styles.filterContainer}
               >
@@ -1259,7 +1302,7 @@ export default function SelectExerciseScreen() {
             ListEmptyComponent={ListEmpty}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            maintainVisibleContentPosition={{ disabled: true }}
+            maintainVisibleContentPosition={MAINTAIN_POSITION_DISABLED}
             contentContainerStyle={listContentContainerStyle}
           />
         </View>
@@ -1269,7 +1312,11 @@ export default function SelectExerciseScreen() {
           <View
             style={[
               styles.floatingButtonContainer,
-              { paddingBottom: insets.bottom + 16 },
+              // Ride above the keyboard while searching, so picking a result
+              // and adding it is two taps with no keyboard dismiss between.
+              keyboardHeight > 0
+                ? { bottom: keyboardHeight, paddingBottom: 12 }
+                : { paddingBottom: insets.bottom + 16 },
             ]}
           >
             <View style={styles.floatingButtonRow}>

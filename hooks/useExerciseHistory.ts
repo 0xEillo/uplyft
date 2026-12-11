@@ -245,6 +245,27 @@ export function useExerciseHistory() {
   )
 
   /**
+   * Cache-only version of fetchSetHistory: `undefined` when the exercise's
+   * history hasn't been loaded yet, otherwise the same result, synchronously.
+   */
+  const peekSetHistory = useCallback(
+    (
+      exerciseName: string,
+      setNumber: number,
+    ): { weight: string | null; reps: string | null } | null | undefined => {
+      if (!user?.id) return null
+      const cached = peekLastPerformanceForExercise(user.id, exerciseName)
+      if (cached === undefined) return undefined
+      const historySet =
+        cached?.sets.find((s) => s.setNumber === setNumber) ?? null
+      const formatted = formatSetHistoryForDisplay(historySet)
+      if (!formatted.weight && !formatted.reps) return null
+      return formatted
+    },
+    [user?.id, formatSetHistoryForDisplay],
+  )
+
+  /**
    * Fetch the user's all-time historical bests for an exercise (best 1RM,
    * heaviest weight, best set volume). Used in live workout entry to award
    * a PR trophy the instant a completed set beats an all-time record.
@@ -271,6 +292,7 @@ export function useExerciseHistory() {
     loadLastPerformance,
     createEmptySet,
     fetchSetHistory,
+    peekSetHistory,
     fetchExerciseHistoricalBests,
     formatSetHistoryForDisplay,
   }

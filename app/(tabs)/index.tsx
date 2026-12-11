@@ -1,3 +1,4 @@
+import { PerfProfiler } from '@/lib/perf/interaction-probe'
 import { AnimatedFire } from '@/components/animated-fire'
 import { BaseNavbar, NavbarIsland } from '@/components/base-navbar'
 import { BlurredHeader } from '@/components/blurred-header'
@@ -18,7 +19,11 @@ import { useBottomAccessoryVisibility } from '@/contexts/bottom-accessory-visibi
 import { useProfile } from '@/contexts/profile-context'
 import { useScrollToTop } from '@/contexts/scroll-to-top-context'
 import { useTheme } from '@/contexts/theme-context'
-import { useWorkoutComposer } from '@/contexts/workout-composer-context'
+import {
+  selectHasActiveSession,
+  useWorkoutComposerActions,
+  useWorkoutComposerSelector,
+} from '@/contexts/workout-composer-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { useDailyTip } from '@/hooks/useDailyTip'
 import { useRecommendedWorkout } from '@/hooks/useRecommendedWorkout'
@@ -62,7 +67,15 @@ function greetingFor(date: Date) {
  * week at a glance, Gym Bot's tip, the next planned workout, and what the
  * last 7 days trained.
  */
-export default function HomeScreen() {
+export default function HomeScreenProfiled() {
+  return (
+    <PerfProfiler id="Home">
+      <HomeScreen />
+    </PerfProfiler>
+  )
+}
+
+function HomeScreen() {
   const { user } = useAuth()
   const { profile: contextProfile } = useProfile()
   const { trackEvent } = useAnalytics()
@@ -97,7 +110,8 @@ export default function HomeScreen() {
   const { refresh: refreshTip } = dailyTip
   const recommended = useRecommendedWorkout(user?.id)
   const { refresh: refreshRecommended } = recommended
-  const { hasActiveSession, seedRoutine } = useWorkoutComposer()
+  const hasActiveSession = useWorkoutComposerSelector(selectHasActiveSession)
+  const { seedRoutine } = useWorkoutComposerActions()
 
   // The scroll-to-top context expects FlatList's scrollToOffset.
   const scrollViewRef = useRef<ScrollView>(null)

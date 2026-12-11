@@ -1,7 +1,7 @@
 import { useTheme } from '@/contexts/theme-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { BlurView } from 'expo-blur'
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   BackHandler,
   Pressable,
@@ -49,7 +49,40 @@ const NUMBER_ROWS: (KeypadKey | null)[][] = [
   ['dot', '0', 'backspace'],
 ]
 
-export function CustomNumericKeypad({
+type KeypadStyles = ReturnType<typeof createStyles>
+
+/**
+ * One digit key. Memoized so pressing a key, or the field changing on Next,
+ * re-renders only what actually changed instead of all twelve keys.
+ */
+const KeypadKeyButton = memo(function KeypadKeyButton({
+  keyId,
+  disabled,
+  styles,
+  onKeyPress,
+}: {
+  keyId: KeypadKey
+  disabled: boolean
+  styles: KeypadStyles
+  onKeyPress: (key: KeypadKey) => void
+}) {
+  const label = keyId === 'backspace' ? '⌫' : keyId === 'dot' ? '.' : keyId
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.keyButton,
+        pressed && styles.keyButtonPressed,
+        disabled && styles.keyButtonDisabled,
+      ]}
+      disabled={disabled}
+      onPress={() => onKeyPress(keyId)}
+    >
+      <Text style={styles.keyButtonText}>{label}</Text>
+    </Pressable>
+  )
+})
+
+export const CustomNumericKeypad = memo(function CustomNumericKeypad({
   field,
   onKeyPress,
   onNext,
@@ -59,15 +92,18 @@ export function CustomNumericKeypad({
   const colors = useThemedColors()
   const { isDark } = useTheme()
   const insets = useSafeAreaInsets()
-  const styles = createStyles(colors, isDark)
+  const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark])
   const isWeightField = field === 'weight'
+  // Swallow the tail of the tap that opened the keypad (it slides up under
+  // the finger). Only on open: moving between fields with Next must accept
+  // the very next tap, or fast typing drops digits.
   const [buttonsReady, setButtonsReady] = useState(false)
-  const readyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const buttonsReadyRef = useRef(false)
 
   const slideY = useSharedValue(500)
 
   useEffect(() => {
-    slideY.value = withSpring(0, { damping: 28, stiffness: 280, mass: 0.85 })
+    slideY.set(withSpring(0, { damping: 28, stiffness: 280, mass: 0.85 }))
   }, [slideY])
 
   const animatedStyle = useAnimatedStyle(() => ({
@@ -76,48 +112,39 @@ export function CustomNumericKeypad({
 
   const animateOut = useCallback(
     (callback: () => void) => {
-      slideY.value = withTiming(
-        500,
-        { duration: 220, easing: Easing.in(Easing.quad) },
-        (finished) => {
-          if (finished) runOnJS(callback)()
-        },
+      slideY.set(
+        withTiming(
+          500,
+          { duration: 220, easing: Easing.in(Easing.quad) },
+          (finished) => {
+            if (finished) runOnJS(callback)()
+          },
+        ),
       )
     },
     [slideY],
   )
 
   useEffect(() => {
-    return () => {
-      if (readyTimeoutRef.current) {
-        clearTimeout(readyTimeoutRef.current)
-        readyTimeoutRef.current = null
-      }
-    }
-  }, [field])
-
-  useEffect(() => {
-    setButtonsReady(false)
-    if (readyTimeoutRef.current) {
-      clearTimeout(readyTimeoutRef.current)
-    }
-    readyTimeoutRef.current = setTimeout(() => {
-      readyTimeoutRef.current = null
+    const timer = setTimeout(() => {
+      buttonsReadyRef.current = true
       setButtonsReady(true)
     }, 180)
+    return () => clearTimeout(timer)
+  }, [])
 
-    return () => {
-      if (readyTimeoutRef.current) {
-        clearTimeout(readyTimeoutRef.current)
-        readyTimeoutRef.current = null
-      }
-    }
-  }, [field])
+  const handleKeyPress = useCallback(
+    (key: KeypadKey) => {
+      if (!buttonsReadyRef.current) return
+      onKeyPress(key)
+    },
+    [onKeyPress],
+  )
 
   const handleDone = useCallback(() => {
-    if (!buttonsReady) return
+    if (!buttonsReadyRef.current) return
     animateOut(onDone)
-  }, [buttonsReady, animateOut, onDone])
+  }, [animateOut, onDone])
 
   // Handle hardware back button on Android
   useEffect(() => {
@@ -131,13 +158,19 @@ export function CustomNumericKeypad({
     return () => backHandler.remove()
   }, [handleDone])
 
-  // Call onReady after a short delay to allow mounting, simulating Modal onShow
+  // Restore the input's caret once the keypad has mounted (simulating Modal
+  // onShow). Only on open: when Next moves between fields the keypad is
+  // already up and the new field was focused directly.
+  const onReadyRef = useRef(onReady)
+  useEffect(() => {
+    onReadyRef.current = onReady
+  })
   useEffect(() => {
     const timer = setTimeout(() => {
-      onReady?.()
+      onReadyRef.current?.()
     }, 50)
     return () => clearTimeout(timer)
-  }, [onReady])
+  }, [])
 
   return (
     <View style={styles.wrapper} pointerEvents="box-none">
@@ -161,30 +194,18 @@ export function CustomNumericKeypad({
             {NUMBER_ROWS.map((row, rowIndex) => (
               <View key={rowIndex} style={styles.numberRow}>
                 {row.map((key, keyIndex) => {
-                  const isDotDisabled = key === 'dot' && !isWeightField
                   if (!key) {
                     return <View key={keyIndex} style={styles.keySpacer} />
                   }
-
-                  const label =
-                    key === 'backspace' ? '⌫' : key === 'dot' ? '.' : key
-
+                  const isDotDisabled = key === 'dot' && !isWeightField
                   return (
-                    <Pressable
+                    <KeypadKeyButton
                       key={key}
-                      style={({ pressed }) => [
-                        styles.keyButton,
-                        pressed && styles.keyButtonPressed,
-                        isDotDisabled && styles.keyButtonDisabled,
-                      ]}
+                      keyId={key}
                       disabled={isDotDisabled || !buttonsReady}
-                      onPress={() => {
-                        if (!buttonsReady) return
-                        onKeyPress(key)
-                      }}
-                    >
-                      <Text style={styles.keyButtonText}>{label}</Text>
-                    </Pressable>
+                      styles={styles}
+                      onKeyPress={handleKeyPress}
+                    />
                   )
                 })}
               </View>
@@ -198,7 +219,7 @@ export function CustomNumericKeypad({
                 pressed && styles.nextButtonPressed,
               ]}
               onPress={() => {
-                if (!buttonsReady) return
+                if (!buttonsReadyRef.current) return
                 onNext()
               }}
               disabled={!buttonsReady}
@@ -221,7 +242,7 @@ export function CustomNumericKeypad({
       </Animated.View>
     </View>
   )
-}
+})
 
 const createStyles = (
   colors: ReturnType<typeof useThemedColors>,

@@ -22,7 +22,9 @@ import {
 } from '@/contexts/bottom-accessory-visibility-context'
 import { useTheme } from '@/contexts/theme-context'
 import {
-  useWorkoutComposer,
+  selectHasActiveSession,
+  useWorkoutComposerActions,
+  useWorkoutComposerSelector,
   useWorkoutElapsedSeconds,
 } from '@/contexts/workout-composer-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
@@ -38,6 +40,7 @@ import {
   View,
 } from 'react-native'
 import { FloatingTabBar } from '@/components/floating-tab-bar'
+import { PerfProfiler } from '@/lib/perf/interaction-probe'
 
 function formatAccessoryElapsed(seconds: number): string {
   const safeSeconds = Math.max(0, Math.floor(seconds))
@@ -69,10 +72,8 @@ function TabLayoutContent() {
     isActive: isRestTimerActive,
     stop: stopRestTimer,
   } = useRestTimerContext()
-  const {
-    discardSession,
-    hasActiveSession,
-  } = useWorkoutComposer()
+  const { discardSession } = useWorkoutComposerActions()
+  const hasActiveSession = useWorkoutComposerSelector(selectHasActiveSession)
   const bottomAccessoryVisibility = useBottomAccessoryVisibility()
 
   useEffect(() => {
@@ -183,7 +184,11 @@ function TimedAccessoryAction(
   const title = useWorkoutElapsedSeconds((seconds) =>
     isLive ? `Workout ${formatAccessoryElapsed(seconds)}` : 'Start workout',
   )
-  return <WorkoutPillContent {...props} title={title} />
+  return (
+    <PerfProfiler id="Tick">
+      <WorkoutPillContent {...props} title={title} />
+    </PerfProfiler>
+  )
 }
 
 function WorkoutPillContent({
@@ -314,7 +319,9 @@ export default function TabLayout() {
         <RatingPromptProvider>
           <TabBarVisibilityProvider>
             <BottomAccessoryVisibilityProvider>
-              <TabLayoutContent />
+              <PerfProfiler id="Tabs">
+                <TabLayoutContent />
+              </PerfProfiler>
             </BottomAccessoryVisibilityProvider>
           </TabBarVisibilityProvider>
         </RatingPromptProvider>

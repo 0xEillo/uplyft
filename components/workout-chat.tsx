@@ -22,7 +22,11 @@ import { useAuth } from '@/contexts/auth-context'
 import { useProfile } from '@/contexts/profile-context'
 import { useTabBarVisibility } from '@/contexts/tab-bar-visibility-context'
 import { useTheme } from '@/contexts/theme-context'
-import { useWorkoutComposer } from '@/contexts/workout-composer-context'
+import {
+  selectHasActiveSession,
+  useWorkoutComposerActions,
+  useWorkoutComposerSelector,
+} from '@/contexts/workout-composer-context'
 import { useAudioTranscription } from '@/hooks/useAudioTranscription'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { useWeightUnits } from '@/hooks/useWeightUnits'
@@ -893,7 +897,8 @@ export function WorkoutChat({
       }
     }
   }, [])
-  const { hasActiveSession, seedRoutine } = useWorkoutComposer()
+  const hasActiveSession = useWorkoutComposerSelector(selectHasActiveSession)
+  const { seedRoutine } = useWorkoutComposerActions()
   const { trackEvent } = useAnalytics()
   const themedColors = useThemedColors()
   const colors = useMemo(

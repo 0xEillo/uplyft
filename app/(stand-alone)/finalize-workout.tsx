@@ -1,3 +1,4 @@
+import { PerfProfiler } from '@/lib/perf/interaction-probe'
 import { WorkoutSongPicker } from '@/components/workout-song-picker'
 import { WorkoutSongPreview } from '@/components/workout-song-preview'
 import { useWorkoutComposer } from '@/contexts/workout-composer-context'
@@ -28,7 +29,15 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { LiquidGlassSurface } from '@/components/liquid-glass-surface'
 import { beginSingleFlight, endSingleFlight } from '@/lib/utils/single-flight'
 
-export default function FinalizeWorkoutScreen() {
+export default function FinalizeWorkoutScreenProfiled() {
+  return (
+    <PerfProfiler id="Finalize">
+      <FinalizeWorkoutScreen />
+    </PerfProfiler>
+  )
+}
+
+function FinalizeWorkoutScreen() {
   const router = useRouter()
   const params = useLocalSearchParams<{
     durationDisplay: string

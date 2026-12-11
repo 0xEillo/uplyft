@@ -31,6 +31,7 @@ import { consumePendingInvite } from '@/lib/app-links'
 import { initializeFacebookSDK } from '@/lib/facebook-sdk'
 import { stopMusicPreview } from '@/lib/music-preview-player'
 import { exerciseLookup } from '@/lib/services/exerciseLookup'
+import { PerfProbeRoot } from '@/lib/perf/interaction-probe'
 
 // Set global refresh control tint color for iOS
 if (Platform.OS === 'ios') {
@@ -429,7 +430,7 @@ function ThemedRootView({ children }: { children: React.ReactNode }) {
 
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
-      {children}
+      <PerfProbeRoot>{children}</PerfProbeRoot>
     </GestureHandlerRootView>
   )
 }

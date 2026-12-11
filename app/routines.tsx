@@ -5,7 +5,11 @@ import { AnalyticsEvents } from '@/constants/analytics-events'
 import { useAnalytics } from '@/contexts/analytics-context'
 import { useAuth } from '@/contexts/auth-context'
 import { useTheme } from '@/contexts/theme-context'
-import { useWorkoutComposer } from '@/contexts/workout-composer-context'
+import {
+  selectHasActiveSession,
+  useWorkoutComposerActions,
+  useWorkoutComposerSelector,
+} from '@/contexts/workout-composer-context'
 import { useRoutineSelection } from '@/hooks/useRoutineSelection'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { database } from '@/lib/database'
@@ -167,7 +171,8 @@ export default function RoutinesScreen() {
   const { user } = useAuth()
   const { trackEvent } = useAnalytics()
   const { callCallback } = useRoutineSelection()
-  const { hasActiveSession, seedRoutine } = useWorkoutComposer()
+  const hasActiveSession = useWorkoutComposerSelector(selectHasActiveSession)
+  const { seedRoutine } = useWorkoutComposerActions()
 
   const [routines, setRoutines] = useState<WorkoutRoutineWithDetails[]>([])
   const [programs, setPrograms] = useState<UserProgram[]>([])

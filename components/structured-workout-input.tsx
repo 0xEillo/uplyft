@@ -11,14 +11,14 @@ import {
 } from '@/lib/exercise-logging-mode'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { useWeightUnits } from '@/hooks/useWeightUnits'
-import { hapticAsync } from '@/lib/haptics'
+import { haptic } from '@/lib/haptics'
 import { estimateOneRepMaxKg } from '@/lib/strength-progress'
 import {
     WorkoutRoutineWithDetails,
     WorkoutSessionWithDetails,
 } from '@/types/database.types'
 import { Ionicons } from '@expo/vector-icons'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
     Alert,
     Keyboard,
@@ -167,6 +167,69 @@ function updateExerciseAt(
  * Immutably patch one set. Copies only the touched exercise, its sets array
  * and the touched set.
  */
+/**
+ * Which logged working sets set an all-time PR vs historical bests. The single
+ * best set this session in each of the 3 categories (heaviest weight / best
+ * 1RM / best set volume) gets the trophy, matching PrService on the server so
+ * in-workout trophies agree with post-workout PR badges.
+ */
+function getPrSetIndices(
+  sets: SetData[],
+  bests: ExerciseHistoricalBests,
+  convertInputToKg: (value: number) => number | null,
+): Set<number> {
+  type Candidate = { index: number; value: number }
+  let bestWeightSet: Candidate | null = null
+  let bestOneRmSet: Candidate | null = null
+  let bestVolumeSet: Candidate | null = null
+
+  sets.forEach((s, idx) => {
+    if (s.isWarmup || s.isBodyWeight) return
+    const w = convertInputToKg(parseFloat(s.weight.replace(',', '.')))
+    const r = parseInt(s.reps, 10)
+    if (w === null || !Number.isFinite(w) || w <= 0) return
+    if (!Number.isFinite(r) || r <= 0) return
+
+    if (!bestWeightSet || w > bestWeightSet.value) {
+      bestWeightSet = { index: idx, value: w }
+    }
+    const oneRm = estimateOneRepMaxKg(w, r)
+    if (!bestOneRmSet || oneRm > bestOneRmSet.value) {
+      bestOneRmSet = { index: idx, value: oneRm }
+    }
+    const volume = w * r
+    if (!bestVolumeSet || volume > bestVolumeSet.value) {
+      bestVolumeSet = { index: idx, value: volume }
+    }
+  })
+
+  const prSetIndices = new Set<number>()
+  const weightBest = bestWeightSet as Candidate | null
+  const oneRmBest = bestOneRmSet as Candidate | null
+  const volumeBest = bestVolumeSet as Candidate | null
+  if (weightBest && weightBest.value > bests.maxWeightKg) {
+    prSetIndices.add(weightBest.index)
+  }
+  if (oneRmBest && oneRmBest.value > bests.best1RMKg) {
+    prSetIndices.add(oneRmBest.index)
+  }
+  if (volumeBest && volumeBest.value > bests.maxSetVolumeKg) {
+    prSetIndices.add(volumeBest.index)
+  }
+  return prSetIndices
+}
+
+const EMPTY_PR_SET_INDICES: ReadonlySet<number> = new Set()
+
+/** 1-based number of each set among the working (non-warm-up) sets. */
+function getWorkingSetNumbers(sets: SetData[]): number[] {
+  let count = 0
+  return sets.map((set) => {
+    if (set.isWarmup !== true) count += 1
+    return count
+  })
+}
+
 function updateSetAt(
   exercises: ExerciseData[],
   exerciseIndex: number,
@@ -287,7 +350,7 @@ const WorkoutSetRow = React.memo(function WorkoutSetRow({
           <TouchableOpacity
             style={styles.previousTouchable}
             onPress={() => {
-              hapticAsync()
+              haptic()
               onDurationChange(exerciseIndex, setIndex, set.lastWorkoutDuration!)
             }}
             activeOpacity={0.7}
@@ -300,7 +363,7 @@ const WorkoutSetRow = React.memo(function WorkoutSetRow({
           <TouchableOpacity
             style={styles.previousTouchable}
             onPress={() => {
-              hapticAsync()
+              haptic()
               onWeightChange(exerciseIndex, setIndex, set.lastWorkoutWeight!)
               onRepsChange(exerciseIndex, setIndex, set.lastWorkoutReps!)
             }}
@@ -590,6 +653,14 @@ interface StructuredWorkoutInputProps {
     setNumber: number,
   ) => Promise<{ weight: string | null; reps: string | null } | null>
   /**
+   * Synchronous cache read of the same data as `onFetchSetHistory`.
+   * `undefined` means not cached yet. Lets a new set appear instantly.
+   */
+  onPeekSetHistory?: (
+    exerciseName: string,
+    setNumber: number,
+  ) => { weight: string | null; reps: string | null } | null | undefined
+  /**
    * Callback to fetch the user's all-time historical bests for an exercise.
    * Used to award a PR trophy on logged sets that beat an all-time record.
    * Weights in the returned data are in kg; component converts as needed.
@@ -604,6 +675,12 @@ interface StructuredWorkoutInputProps {
   onExerciseNamePress?: (exerciseName: string) => void
   onReplaceExercise?: (index: number) => void
   warmupCalculatorEnabled?: boolean
+}
+
+function debugNext(...args: unknown[]) {
+  if (DEBUG_NEXT_FLOW) {
+    console.log('[StructuredNextFlow]', ...args)
+  }
 }
 
 export function StructuredWorkoutInput({
@@ -621,16 +698,16 @@ export function StructuredWorkoutInput({
   onFocusedInputFrame,
   onKeypadStateChange,
   onFetchSetHistory,
+  onPeekSetHistory,
   onFetchExerciseHistoricalBests,
   onExerciseNamePress,
   onReplaceExercise,
   warmupCalculatorEnabled = false,
 }: StructuredWorkoutInputProps) {
-  const debugNext = useCallback((...args: unknown[]) => {
-    if (DEBUG_NEXT_FLOW) {
-      console.log('[StructuredNextFlow]', ...args)
-    }
-  }, [])
+  // Opted out of React Compiler: the keypad focus hand-off (blur/refocus on
+  // open, 300ms blur debounce) is timing-sensitive, and with compiler
+  // memoization the keypad intermittently closed right after opening.
+  'use no memo'
   const debugKeypad = useCallback((event: string, payload?: Record<string, unknown>) => {
     if (!__DEV__ || !DEBUG_KEYPAD_VERBOSE) return
     const ts = Date.now() % 100000
@@ -692,6 +769,10 @@ export function StructuredWorkoutInput({
 
   // Menu state
   const [menuExerciseIndex, setMenuExerciseIndex] = useState<number | null>(null)
+  // The menu sheet mounts on first open (most sessions never open it), then
+  // stays mounted so its close animation can play.
+  const [hasOpenedMenu, setHasOpenedMenu] = useState(false)
+  if (menuExerciseIndex !== null && !hasOpenedMenu) setHasOpenedMenu(true)
 
   // Exercise GIF lookup cache (exercise id -> gifUrl) for display
   const [exerciseGifUrls, setExerciseGifUrls] = useState<Record<string, string | null>>({})
@@ -702,6 +783,12 @@ export function StructuredWorkoutInput({
   const [historicalBests, setHistoricalBests] = useState<
     Record<string, ExerciseHistoricalBests | null>
   >({})
+  // Read by the fetch effect so it can skip names already queried without
+  // re-running (and cancelling in-flight fetches) on every result.
+  const historicalBestsRef = useRef(historicalBests)
+  useEffect(() => {
+    historicalBestsRef.current = historicalBests
+  }, [historicalBests])
 
   // Get the display unit text (kg or lbs)
   const unitDisplay = weightUnit === 'kg' ? 'kg' : 'lbs'
@@ -828,7 +915,7 @@ export function StructuredWorkoutInput({
         exercisesRef.current
           .map((ex) => ex.name.trim())
           .filter((name) => name.length > 0)
-          .filter((name) => !(name.toLowerCase() in historicalBests)),
+          .filter((name) => !(name.toLowerCase() in historicalBestsRef.current)),
       ),
     )
     if (namesToFetch.length === 0) return
@@ -856,11 +943,8 @@ export function StructuredWorkoutInput({
     return () => {
       cancelled = true
     }
-    // historicalBests intentionally omitted: we derive the "need to fetch"
-    // set synchronously from the latest value, and only want to re-run when
-    // the exercise names change (not on every weight/reps keystroke, which
-    // would otherwise cancel in-flight fetches).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Re-run only when the exercise names change (not on every weight/reps
+    // keystroke, which would otherwise cancel in-flight fetches).
   }, [exerciseNamesKey, onFetchExerciseHistoricalBests, compactPreview])
 
   const commitExercises = useCallback(
@@ -1044,9 +1128,9 @@ export function StructuredWorkoutInput({
   )
 
   const handleAddSet = useCallback(
-    async (exerciseIndex: number) => {
+    (exerciseIndex: number): number | null => {
       debugNext('handleAddSet:start', { exerciseIndex })
-      await hapticAsync('light')
+      haptic('light')
       const exercise = exercisesRef.current[exerciseIndex]
       if (!exercise) {
         debugNext('handleAddSet:missingExercise', { exerciseIndex })
@@ -1059,49 +1143,53 @@ export function StructuredWorkoutInput({
       // The new set number (1-indexed)
       const newSetNumber = exercise.sets.length + 1
 
-      // Try to fetch history for this set number
-      let historyWeight: string | null = null
-      let historyReps: string | null = null
-
-      if (onFetchSetHistory) {
-        try {
-          const history = await onFetchSetHistory(exercise.name, newSetNumber)
-          if (history) {
-            historyWeight = history.weight
-            historyReps = history.reps
-          }
-        } catch (error) {
-          console.warn('[handleAddSet] Error fetching history:', error)
-        }
-      }
-
-      // Create a new set with empty inputs and history data
+      // The set appears right away. Last-workout placeholders come from the
+      // history cache when it's warm; otherwise they're patched in once the
+      // fetch lands, so the user never waits on it.
+      const cachedHistory = onPeekSetHistory?.(exercise.name, newSetNumber)
       const newSet: SetData = {
         weight: '',
         reps: '',
         duration: '',
-        lastWorkoutWeight: historyWeight,
-        lastWorkoutReps: historyReps,
+        lastWorkoutWeight: cachedHistory?.weight ?? null,
+        lastWorkoutReps: cachedHistory?.reps ?? null,
         lastWorkoutDuration: null,
         targetRepsMin: previousSet?.targetRepsMin ?? null,
         targetRepsMax: previousSet?.targetRepsMax ?? null,
         targetRestSeconds: previousSet?.targetRestSeconds ?? null,
       }
 
-      // Re-read the latest exercises after the async history fetch so edits
-      // made in the meantime are not dropped.
-      const latestExercise = exercisesRef.current[exerciseIndex]
-      if (!latestExercise) {
-        debugNext('handleAddSet:missingExercise', { exerciseIndex })
-        return null
-      }
-      const newSetIndex = latestExercise.sets.length
+      const newSetIndex = exercise.sets.length
       commitExercises(
         updateExerciseAt(exercisesRef.current, exerciseIndex, (ex) => ({
           ...ex,
           sets: [...ex.sets, newSet],
         })),
       )
+
+      if (cachedHistory === undefined && onFetchSetHistory) {
+        const exerciseId = exercise.id
+        onFetchSetHistory(exercise.name, newSetNumber)
+          .then((history) => {
+            if (!history) return
+            const latest = exercisesRef.current
+            const index = latest.findIndex((ex) => ex.id === exerciseId)
+            const set = latest[index]?.sets[newSetIndex]
+            if (!set || set.lastWorkoutWeight != null || set.lastWorkoutReps != null) {
+              return
+            }
+            commitExercises(
+              updateSetAt(latest, index, newSetIndex, {
+                lastWorkoutWeight: history.weight,
+                lastWorkoutReps: history.reps,
+              }),
+            )
+          })
+          .catch((error) => {
+            console.warn('[handleAddSet] Error fetching history:', error)
+          })
+      }
+
       debugNext('handleAddSet:done', {
         exerciseIndex,
         newSetIndex,
@@ -1109,12 +1197,12 @@ export function StructuredWorkoutInput({
       })
       return newSetIndex
     },
-    [commitExercises, debugNext, onFetchSetHistory],
+    [commitExercises, onFetchSetHistory, onPeekSetHistory],
   )
 
   const handleDeleteExercise = useCallback(
     async (exerciseIndex: number) => {
-      await hapticAsync('light')
+      haptic('light')
       const newExercises = exercisesRef.current.filter(
         (_, index) => index !== exerciseIndex,
       )
@@ -1125,7 +1213,7 @@ export function StructuredWorkoutInput({
 
   const handleDeleteSet = useCallback(
     async (exerciseIndex: number, setIndex: number) => {
-      await hapticAsync('light')
+      haptic('light')
       const exercise = exercisesRef.current[exerciseIndex]
       if (!exercise) return
 
@@ -1147,7 +1235,7 @@ export function StructuredWorkoutInput({
 
   const handleToggleSetType = useCallback(
     async (exerciseIndex: number, setIndex: number) => {
-      await hapticAsync('light')
+      haptic('light')
       const exercise = exercisesRef.current[exerciseIndex]
       const set = exercise?.sets[setIndex]
       if (!exercise || !set) return
@@ -1226,13 +1314,14 @@ export function StructuredWorkoutInput({
 
       // 4) Last attempt: fetch set-1 history if provided by parent.
       if (onFetchSetHistory) {
-        try {
-          const setOneHistory = await onFetchSetHistory(exercise.name, 1)
-          const parsed = parseWorkingWeightInput(setOneHistory?.weight ?? '')
-          if (parsed) return parsed
-        } catch (error) {
-          console.warn('[WarmupCalculator] Failed to fetch history fallback:', error)
-        }
+        const setOneHistory = await onFetchSetHistory(exercise.name, 1).catch(
+          (error) => {
+            console.warn('[WarmupCalculator] Failed to fetch history fallback:', error)
+            return null
+          },
+        )
+        const parsed = parseWorkingWeightInput(setOneHistory?.weight ?? '')
+        if (parsed) return parsed
       }
 
       return null
@@ -1291,7 +1380,7 @@ export function StructuredWorkoutInput({
 
   const handleToggleExerciseLoggingType = useCallback(
     async (exerciseIndex: number) => {
-      await hapticAsync('light')
+      haptic('light')
       closeStructuredInput()
       const exercise = exercisesRef.current[exerciseIndex]
       if (!exercise) return
@@ -1315,7 +1404,7 @@ export function StructuredWorkoutInput({
 
   const handleInsertWarmupSets = useCallback(
     async (exerciseIndex: number) => {
-      await hapticAsync('light')
+      haptic('light')
       closeStructuredInput()
       const exercise = exercisesRef.current[exerciseIndex]
       if (!exercise) return
@@ -1372,7 +1461,7 @@ export function StructuredWorkoutInput({
         return
       }
 
-      await hapticAsync('medium')
+      haptic('medium')
       const exerciseMeta = exerciseLookup.findByNameExact(exercise.name)
       const equipment = exerciseMeta?.equipment ?? null
       let previousWarmupWeight = 0
@@ -1496,32 +1585,32 @@ export function StructuredWorkoutInput({
       exerciseIndex: number,
       setIndex: number,
       field: 'weight' | 'reps' | 'duration',
-      attempt = 0,
     ) => {
       const key = `${exerciseIndex}-${setIndex}-${field}`
-      const input = inputRefs.current[key]
+      const attemptFocus = (attempt: number) => {
+        const input = inputRefs.current[key]
 
-      if (input) {
-        debugNext('focusInputWhenReady:success', { key, attempt })
-        focusInputWithCursor(exerciseIndex, setIndex, field, 'new-set')
-        return
+        if (input) {
+          debugNext('focusInputWhenReady:success', { key, attempt })
+          focusInputWithCursor(exerciseIndex, setIndex, field, 'new-set')
+          return
+        }
+
+        // A new set's inputs mount a frame or two after it's added.
+        if (attempt >= 20) {
+          debugNext('focusInputWhenReady:failed', { key, attempt })
+          return
+        }
+
+        if (attempt === 0 || attempt % 5 === 0) {
+          debugNext('focusInputWhenReady:retry', { key, attempt })
+        }
+
+        requestAnimationFrame(() => attemptFocus(attempt + 1))
       }
-
-      // New set inputs may mount a frame or two after async add/history fetch completes.
-      if (attempt >= 20) {
-        debugNext('focusInputWhenReady:failed', { key, attempt })
-        return
-      }
-
-      if (attempt === 0 || attempt % 5 === 0) {
-        debugNext('focusInputWhenReady:retry', { key, attempt })
-      }
-
-      requestAnimationFrame(() => {
-        focusInputWhenReady(exerciseIndex, setIndex, field, attempt + 1)
-      })
+      attemptFocus(0)
     },
-    [debugNext, focusInputWithCursor],
+    [focusInputWithCursor],
   )
 
   const handleNextInput = useCallback(
@@ -1574,7 +1663,7 @@ export function StructuredWorkoutInput({
       if (!compactPreview && latestExercises[exerciseIndex]) {
         startFocusTransition()
         debugNext('handleNextInput:autoAddSet', { exerciseIndex, setIndex })
-        const addedSetIndex = await handleAddSet(exerciseIndex)
+        const addedSetIndex = handleAddSet(exerciseIndex)
         if (typeof addedSetIndex === 'number') {
           debugNext('handleNextInput:autoAddSet:focusNewWeight', {
             exerciseIndex,
@@ -1626,7 +1715,6 @@ export function StructuredWorkoutInput({
       autoRestDuration,
       autoRestEnabled,
       compactPreview,
-      debugNext,
       endFocusTransition,
       focusInput,
       focusInputWhenReady,
@@ -1734,29 +1822,31 @@ export function StructuredWorkoutInput({
       exerciseIndex: number,
       setIndex: number,
       field: 'weight' | 'reps' | 'duration',
-      attempt = 0,
     ) => {
-      const input = inputRefs.current[`${exerciseIndex}-${setIndex}-${field}`]
-      if (!input || !onFocusedInputFrame) return
+      const measure = (attempt: number) => {
+        const input = inputRefs.current[`${exerciseIndex}-${setIndex}-${field}`]
+        if (!input || !onFocusedInputFrame) return
 
-      input.measureInWindow((_x, y, _width, height) => {
-        // During rapid set creation/layout transitions measure can briefly return zeros.
-        if ((height <= 0 || y <= 0) && attempt < 8) {
-          requestAnimationFrame(() => {
-            // Guard: abort if the user has moved to a different field
-            const cur = focusedInputRef.current
-            if (!cur || cur.exerciseIndex !== exerciseIndex || cur.setIndex !== setIndex || cur.field !== field) {
-              return
-            }
-            reportFocusedInputFrame(exerciseIndex, setIndex, field, attempt + 1)
-          })
-          return
-        }
+        input.measureInWindow((_x, y, _width, height) => {
+          // During rapid set creation/layout transitions measure can briefly return zeros.
+          if ((height <= 0 || y <= 0) && attempt < 8) {
+            requestAnimationFrame(() => {
+              // Guard: abort if the user has moved to a different field
+              const cur = focusedInputRef.current
+              if (!cur || cur.exerciseIndex !== exerciseIndex || cur.setIndex !== setIndex || cur.field !== field) {
+                return
+              }
+              measure(attempt + 1)
+            })
+            return
+          }
 
-        if (height > 0) {
-          onFocusedInputFrame({ pageY: y, height })
-        }
-      })
+          if (height > 0) {
+            onFocusedInputFrame({ pageY: y, height })
+          }
+        })
+      }
+      measure(0)
     },
     [onFocusedInputFrame],
   )
@@ -1765,7 +1855,10 @@ export function StructuredWorkoutInput({
   // without being included as effect dependencies (which would cause infinite loops
   // when parent re-renders with new inline arrow function props)
   const keypadHandlersRef = useRef({ handleKeypadKeyPress, handleKeypadNext, handleKeypadDone })
-  keypadHandlersRef.current = { handleKeypadKeyPress, handleKeypadNext, handleKeypadDone }
+  // Layout effect: updated in the same commit, before any keypad tap can fire.
+  useLayoutEffect(() => {
+    keypadHandlersRef.current = { handleKeypadKeyPress, handleKeypadNext, handleKeypadDone }
+  })
 
   const stableOnKeyPress = useCallback((key: KeypadKey) => keypadHandlersRef.current.handleKeypadKeyPress(key), [])
   const stableOnNext = useCallback(() => keypadHandlersRef.current.handleKeypadNext(), [])
@@ -1813,9 +1906,7 @@ export function StructuredWorkoutInput({
         },
       })
     }
-    // stableOn* are created once and never change - safe to omit from deps
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusedInput, compactPreview, debugKeypad, debugFocusTransfer, onKeypadStateChange, focusInputWithCursor, reportFocusedInputFrame])
+  }, [focusedInput, compactPreview, debugKeypad, debugFocusTransfer, onKeypadStateChange, focusInputWithCursor, reportFocusedInputFrame, stableOnKeyPress, stableOnNext, stableOnDone])
 
   const handleFocus = useCallback(
     (exerciseIndex: number, setIndex: number, field: 'weight' | 'reps' | 'duration') => {
@@ -1999,16 +2090,20 @@ export function StructuredWorkoutInput({
   // Drag and drop handlers
   const handleLongPressExercise = useCallback(
     async (index: number) => {
-      await hapticAsync('medium')
+      haptic('medium')
       setDraggingIndex(index)
-      draggingScale.value = withSpring(1.02, {
-        damping: 15,
-        stiffness: 150,
-      })
-      draggingOpacity.value = withTiming(0.9, {
-        duration: 150,
-        easing: Easing.inOut(Easing.ease),
-      })
+      draggingScale.set(
+        withSpring(1.02, {
+          damping: 15,
+          stiffness: 150,
+        }),
+      )
+      draggingOpacity.set(
+        withTiming(0.9, {
+          duration: 150,
+          easing: Easing.inOut(Easing.ease),
+        }),
+      )
     },
     [draggingScale, draggingOpacity],
   )
@@ -2016,7 +2111,7 @@ export function StructuredWorkoutInput({
   const handleMoveExerciseUp = useCallback(
     async (index: number) => {
       if (index <= 0 || index >= exercisesRef.current.length) return
-      await hapticAsync('light')
+      haptic('light')
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
       const updated = [...exercisesRef.current]
 
@@ -2033,7 +2128,7 @@ export function StructuredWorkoutInput({
   const handleMoveExerciseDown = useCallback(
     async (index: number) => {
       if (index < 0 || index >= exercisesRef.current.length - 1) return
-      await hapticAsync('light')
+      haptic('light')
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut)
       const updated = [...exercisesRef.current]
 
@@ -2048,20 +2143,24 @@ export function StructuredWorkoutInput({
   )
 
   const handleDropExercise = useCallback(async () => {
-    await hapticAsync('light')
-    draggingScale.value = withSpring(1, {
-      damping: 10,
-      stiffness: 100,
-    })
-    draggingOpacity.value = withTiming(1, {
-      duration: 200,
-      easing: Easing.inOut(Easing.ease),
-    })
+    haptic('light')
+    draggingScale.set(
+      withSpring(1, {
+        damping: 10,
+        stiffness: 100,
+      }),
+    )
+    draggingOpacity.set(
+      withTiming(1, {
+        duration: 200,
+        easing: Easing.inOut(Easing.ease),
+      }),
+    )
     setDraggingIndex(null)
   }, [draggingScale, draggingOpacity])
 
   const handleMenuPress = useCallback(async (index: number) => {
-    await hapticAsync('light')
+    haptic('light')
     setMenuExerciseIndex(index)
   }, [])
 
@@ -2136,58 +2235,20 @@ export function StructuredWorkoutInput({
                   // and award the trophy only to those sets — matching the
                   // behavior of PrService on the server so in-workout trophies
                   // agree with post-workout PR badges.
-                  const prSetIndices = new Set<number>()
                   const bests = historicalBests[exercise.name.trim().toLowerCase()]
-                  if (bests && !compactPreview) {
-                    type Candidate = { index: number; value: number }
-                    let bestWeightSet: Candidate | null = null
-                    let bestOneRmSet: Candidate | null = null
-                    let bestVolumeSet: Candidate | null = null
-
-                    exercise.sets.forEach((s, idx) => {
-                      if (s.isWarmup || s.isBodyWeight) return
-                      const w = convertInputToKg(parseFloat(s.weight.replace(',', '.')))
-                      const r = parseInt(s.reps, 10)
-                      if (w === null || !Number.isFinite(w) || w <= 0) return
-                      if (!Number.isFinite(r) || r <= 0) return
-
-                      if (!bestWeightSet || w > bestWeightSet.value) {
-                        bestWeightSet = { index: idx, value: w }
-                      }
-                      const oneRm = estimateOneRepMaxKg(w, r)
-                      if (!bestOneRmSet || oneRm > bestOneRmSet.value) {
-                        bestOneRmSet = { index: idx, value: oneRm }
-                      }
-                      const volume = w * r
-                      if (!bestVolumeSet || volume > bestVolumeSet.value) {
-                        bestVolumeSet = { index: idx, value: volume }
-                      }
-                    })
-
-                    const weightBest = bestWeightSet as Candidate | null
-                    const oneRmBest = bestOneRmSet as Candidate | null
-                    const volumeBest = bestVolumeSet as Candidate | null
-                    if (weightBest && weightBest.value > bests.maxWeightKg) {
-                      prSetIndices.add(weightBest.index)
-                    }
-                    if (oneRmBest && oneRmBest.value > bests.best1RMKg) {
-                      prSetIndices.add(oneRmBest.index)
-                    }
-                    if (volumeBest && volumeBest.value > bests.maxSetVolumeKg) {
-                      prSetIndices.add(volumeBest.index)
-                    }
-                  }
-
-                  let workingSetNumber = 0
+                  const prSetIndices =
+                    bests && !compactPreview
+                      ? getPrSetIndices(exercise.sets, bests, convertInputToKg)
+                      : EMPTY_PR_SET_INDICES
+                  const workingSetNumbers = getWorkingSetNumbers(exercise.sets)
                   return exercise.sets.map((set, setIndex) => {
                     const isWarmup = set.isWarmup === true
                     const isBodyWeight = set.isBodyWeight === true
-                    if (!isWarmup) workingSetNumber++
                     const displayLabel = isWarmup
                       ? 'W'
                       : isBodyWeight
                         ? 'B'
-                        : workingSetNumber
+                        : workingSetNumbers[setIndex]
 
                     let targetText = ''
                     if (
@@ -2289,6 +2350,7 @@ export function StructuredWorkoutInput({
       </View>
       {/* Keypad is rendered by parent via onKeypadStateChange to avoid Modal focus-stealing */}
       
+      {hasOpenedMenu && (
       <WorkoutExerciseMenuBottomSheet
         visible={menuExerciseIndex !== null}
         onClose={() => setMenuExerciseIndex(null)}
@@ -2318,6 +2380,7 @@ export function StructuredWorkoutInput({
             : 'reps'
         }
       />
+      )}
     </>
   )
 }

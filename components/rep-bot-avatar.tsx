@@ -2,9 +2,11 @@ import { BotEngine, type BotFrame } from '@/lib/bloub/engine'
 import { DEMI_VIEWBOX, RAYON } from '@/lib/bloub/repere'
 import type { StateId } from '@/lib/bloub/states'
 import { RepBotDirector, type BotLiveliness } from '@/lib/rep-bot-director'
+import { NavigationContext } from '@react-navigation/native'
 import {
   forwardRef,
   memo,
+  useContext,
   useEffect,
   useId,
   useImperativeHandle,
@@ -80,6 +82,29 @@ function subscribe(listener: Listener) {
   }
 }
 
+/**
+ * Whether the screen hosting this avatar is the one on top. Screens stay
+ * mounted underneath others (Home under the workout logger, for example), and
+ * a bot animating out of sight costs ~30 React renders a second.
+ */
+function useIsScreenVisible(): boolean {
+  const navigation = useContext(NavigationContext)
+  const [visible, setVisible] = useState(
+    () => navigation?.isFocused() ?? true,
+  )
+  useEffect(() => {
+    if (!navigation) return
+    setVisible(navigation.isFocused())
+    const offFocus = navigation.addListener('focus', () => setVisible(true))
+    const offBlur = navigation.addListener('blur', () => setVisible(false))
+    return () => {
+      offFocus()
+      offBlur()
+    }
+  }, [navigation])
+  return visible
+}
+
 /* ------------------------------------------------------------------ avatar */
 
 export type RepBotState = StateId
@@ -121,7 +146,8 @@ export const RepBotAvatar = memo(
     const highlightId = `bot-hl-${id}`
 
     const reduceMotion = useReducedMotion()
-    const isAnimated = animated && !reduceMotion
+    const isScreenVisible = useIsScreenVisible()
+    const isAnimated = animated && !reduceMotion && isScreenVisible
     const resolvedLiveliness: BotLiveliness =
       liveliness ?? (size < 30 ? 'subtle' : 'full')
 
@@ -169,7 +195,7 @@ export const RepBotAvatar = memo(
 
     useEffect(() => {
       if (!isAnimated) return
-      return subscribe((now) => {
+      const unsubscribe = subscribe((now) => {
         if (startRef.current === null) {
           startRef.current = now - (clockRef.current - phaseRef.current)
         }
@@ -178,6 +204,11 @@ export const RepBotAvatar = memo(
         director.tick(t)
         setFrame(engine.sample(t))
       })
+      return () => {
+        unsubscribe()
+        // Resume from where it paused instead of jumping ahead.
+        startRef.current = null
+      }
     }, [director, engine, isAnimated])
 
     const bodySize = size * BODY_SHARE

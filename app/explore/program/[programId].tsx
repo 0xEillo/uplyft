@@ -5,7 +5,11 @@ import { RoutineExerciseCard } from '@/components/RoutineExerciseCard'
 import { SlideInView } from '@/components/slide-in-view'
 import { useAuth } from '@/contexts/auth-context'
 import { useTheme } from '@/contexts/theme-context'
-import { useWorkoutComposer } from '@/contexts/workout-composer-context'
+import {
+  selectHasActiveSession,
+  useWorkoutComposerActions,
+  useWorkoutComposerSelector,
+} from '@/contexts/workout-composer-context'
 import { getColors } from '@/constants/colors'
 import { getBrandedProgramImageSource } from '@/constants/program-images'
 import { useThemedColors } from '@/hooks/useThemedColors'
@@ -187,7 +191,8 @@ export default function ProgramDetailScreen() {
     windowWidth - BRANDED_COVER_SIDE_INSET * 2,
   )
   const { user } = useAuth()
-  const { hasActiveSession, seedRoutine } = useWorkoutComposer()
+  const hasActiveSession = useWorkoutComposerSelector(selectHasActiveSession)
+  const { seedRoutine } = useWorkoutComposerActions()
 
   const [program, setProgram] = useState<NormalizedProgram | null>(null)
   const [isLoading, setIsLoading] = useState(true)

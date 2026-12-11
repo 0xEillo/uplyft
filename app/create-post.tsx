@@ -2,6 +2,8 @@ import { CustomNumericKeypad, type CustomNumericKeypadProps } from '@/components
 import { EditorToolbar } from '@/components/editor-toolbar'
 import { LiquidGlassSurface } from '@/components/liquid-glass-surface'
 import { RestTimerOverlay } from '@/components/RestTimerOverlay'
+import { PerfProfiler } from '@/lib/perf/interaction-probe'
+import { prefetchLastPerformanceForExercise } from '@/lib/services/exerciseHistoryService'
 import { StructuredWorkoutInput } from '@/components/structured-workout-input'
 import { AnalyticsEvents } from '@/constants/analytics-events'
 import { useAnalytics } from '@/contexts/analytics-context'
@@ -11,7 +13,11 @@ import {
   useRestTimerRemainingSeconds,
 } from '@/contexts/rest-timer-context'
 import {
-  useWorkoutComposer,
+  selectHasActiveSession,
+  selectIsReviewing,
+  useWorkoutComposerActions,
+  useWorkoutComposerHydrated,
+  useWorkoutComposerSelector,
   useWorkoutElapsedSeconds,
 } from '@/contexts/workout-composer-context'
 import { useAudioTranscription } from '@/hooks/useAudioTranscription'
@@ -47,6 +53,10 @@ import {
 } from '@/lib/utils/notes-to-structured'
 import type { StructuredExerciseDraft } from '@/lib/utils/workout-draft'
 import { formatVolume } from '@/lib/utils/workout-stats'
+import {
+  canReviewWorkoutComposerSession,
+  type WorkoutComposerSession,
+} from '@/lib/utils/workout-composer-session'
 import {
   Exercise,
   WorkoutRoutineWithDetails,
@@ -86,6 +96,7 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   View,
+  type ViewStyle,
 } from 'react-native'
 import Reanimated, {
   Easing as ReanimatedEasing,
@@ -122,7 +133,11 @@ function formatDurationMinSec(seconds: number): string {
  */
 function WorkoutDurationText({ style }: { style: StyleProp<TextStyle> }) {
   const durationDisplay = useWorkoutElapsedSeconds(formatDurationMinSec)
-  return <Text style={style}>{durationDisplay}</Text>
+  return (
+    <PerfProfiler id="Tick">
+      <Text style={style}>{durationDisplay}</Text>
+    </PerfProfiler>
+  )
 }
 
 /** Feeds the rest countdown to the overlay without re-rendering the screen. */
@@ -130,10 +145,159 @@ function RestTimerOverlayWithCountdown(
   props: Omit<ComponentProps<typeof RestTimerOverlay>, 'remainingSeconds'>,
 ) {
   const remainingSeconds = useRestTimerRemainingSeconds()
-  return <RestTimerOverlay {...props} remainingSeconds={remainingSeconds} />
+  return (
+    <PerfProfiler id="Tick">
+      <RestTimerOverlay {...props} remainingSeconds={remainingSeconds} />
+    </PerfProfiler>
+  )
 }
 
-export default function CreatePostScreen() {
+const BODYWEIGHT_FALLBACK_KG = 1
+
+/** Volume and logged-set count for the stats bar and the finalize screen. */
+function computeDraftStats(
+  structuredData: StructuredExerciseDraft[],
+  weightUnit: 'kg' | 'lb',
+  convertInputToKg: (value: number) => number | null,
+) {
+  let volumeKg = 0
+  let setsCount = 0
+  structuredData.forEach((exercise) => {
+    exercise.sets.forEach((set) => {
+      const w = parseFloat(set.weight)
+      const r = parseFloat(set.reps)
+      if (!Number.isNaN(r) && r > 0) {
+        const weightKg =
+          !Number.isNaN(w) && w > 0
+            ? (convertInputToKg(w) ?? w)
+            : BODYWEIGHT_FALLBACK_KG
+        volumeKg += weightKg * r
+      }
+      if (set.weight?.trim() || set.reps?.trim() || set.duration?.trim()) {
+        setsCount += 1
+      }
+    })
+  })
+  return {
+    volumeKg: Math.round(volumeKg),
+    setsCount,
+    volumeDisplay: formatVolume(volumeKg, weightUnit),
+  }
+}
+
+const selectStructuredData = (session: WorkoutComposerSession) =>
+  session.draft.structuredData
+
+/**
+ * Volume + Sets stats. Subscribes to the draft itself so a keystroke only
+ * re-renders these two numbers, not the whole logging screen.
+ */
+function DraftStatItems({
+  itemStyle,
+  labelStyle,
+  valueStyle,
+}: {
+  itemStyle: StyleProp<ViewStyle>
+  labelStyle: StyleProp<TextStyle>
+  valueStyle: StyleProp<TextStyle>
+}) {
+  const structuredData = useWorkoutComposerSelector(selectStructuredData)
+  const { weightUnit, convertInputToKg } = useWeightUnits()
+  const stats = useMemo(
+    () => computeDraftStats(structuredData, weightUnit, convertInputToKg),
+    [structuredData, weightUnit, convertInputToKg],
+  )
+  return (
+    <>
+      <View style={itemStyle}>
+        <Text style={labelStyle}>Volume</Text>
+        <Text style={valueStyle}>
+          {stats.volumeDisplay.value} {stats.volumeDisplay.unit}
+        </Text>
+      </View>
+      <View style={itemStyle}>
+        <Text style={labelStyle}>Sets</Text>
+        <Text style={valueStyle}>{stats.setsCount}</Text>
+      </View>
+    </>
+  )
+}
+
+/**
+ * The set editor, fed straight from the draft so typing re-renders only the
+ * editor (and its edited row), not the screen around it.
+ */
+function DraftStructuredWorkoutInput(
+  props: Omit<ComponentProps<typeof StructuredWorkoutInput>, 'initialExercises'>,
+) {
+  const structuredData = useWorkoutComposerSelector(selectStructuredData)
+  return (
+    <StructuredWorkoutInput
+      {...props}
+      initialExercises={structuredData.length > 0 ? structuredData : undefined}
+    />
+  )
+}
+
+/**
+ * Routines and exercise usage for the logger. Null on failure (logged).
+ * Kept outside the component: React Compiler can't compile try/catch blocks
+ * with conditionals inside, and would skip optimizing the whole screen.
+ */
+async function fetchRoutinesAndUsage(
+  userId: string | undefined,
+): Promise<{
+  routines: WorkoutRoutineWithDetails[]
+  usage: ExerciseUsage | null
+} | null> {
+  try {
+    if (!userId) return { routines: [], usage: null }
+    const [routines, usage] = await Promise.all([
+      database.workoutRoutines.getAll(userId),
+      loadExerciseUsage(userId),
+      // Usually instant (warmed at app start); a catalog failure must not
+      // block routines from loading.
+      exerciseLookup.initialize().catch(() => undefined),
+    ])
+    return { routines, usage }
+  } catch (error) {
+    console.error('[CreatePost] Error loading data:', error)
+    return null
+  }
+}
+
+export default function CreatePostScreenProfiled() {
+  return (
+    <PerfProfiler id="CreatePost">
+      <CreatePostScreen />
+    </PerfProfiler>
+  )
+}
+
+function CreatePostScreen() {
+  // Refs first: callbacks below close over them, and React Compiler needs
+  // to see each ref declared before its first use.
+  const notesInputRef = useRef<TextInput>(null)
+  const scrollViewRef = useRef<ScrollView>(null)
+  const toolbarTimerRef = useRef<View>(null)
+  const toolbarRoutineRef = useRef<View>(null)
+  const toolbarAddRef = useRef<View>(null)
+  const scrollYRef = useRef(0)
+  const nativeKeyboardHeightRef = useRef(0)
+  const keypadVisibleRef = useRef(false)
+  const structuredInputScrollUnlockTimeoutRef =
+    useRef<ReturnType<typeof setTimeout> | null>(null)
+  const toolbarMeasuredHeightRef = useRef(0)
+  const toolbarBlockingHeightRef = useRef(0)
+  const toolbarVisibleRef = useRef(false)
+  const keyboardSettleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const toolbarInsetLockTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const customSpacerReleaseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  )
+  const keypadTapShieldRef = useRef(false)
+  const keypadTapShieldTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isSubmittingRef = useRef(false)
   const colors = useThemedColors()
   const { weightUnit, convertInputToKg } = useWeightUnits()
   const insets = useSafeAreaInsets()
@@ -151,35 +315,43 @@ export default function CreatePostScreen() {
 
   // Exercise history hook for creating exercises with last performance data
   const {
-    createExerciseWithHistory,
     createExerciseDraft,
     applyLastPerformance,
     loadLastPerformance,
     fetchSetHistory,
+    peekSetHistory,
     fetchExerciseHistoricalBests,
   } = useExerciseHistory()
 
   // =============================================================================
   // BASIC WORKOUT INPUT STATE
   // =============================================================================
+  // Subscribe to individual slices of the workout: typing a weight/rep
+  // changes structuredData, which only the set editor and stats bar read, so
+  // this (large) screen doesn't re-render on every keystroke.
   const {
-    canReview,
     discardSession,
-    draft,
     getElapsedSeconds,
+    getSession,
     enterReview,
-    hasActiveSession,
-    hasHydrated,
-    isReviewing,
     returnToEditing,
     seedRoutine,
     updateDraft,
-  } = useWorkoutComposer()
-  const notes = draft.notes
-  const workoutTitle = draft.title
-  const isStructuredMode = draft.isStructuredMode
-  const structuredData = draft.structuredData
-  const selectedRoutineId = draft.selectedRoutineId
+  } = useWorkoutComposerActions()
+  const hasHydrated = useWorkoutComposerHydrated()
+  const hasActiveSession = useWorkoutComposerSelector(selectHasActiveSession)
+  const isReviewing = useWorkoutComposerSelector(selectIsReviewing)
+  const notes = useWorkoutComposerSelector((s) => s.draft.notes)
+  const workoutTitle = useWorkoutComposerSelector((s) => s.draft.title)
+  const isStructuredMode = useWorkoutComposerSelector(
+    (s) => s.draft.isStructuredMode,
+  )
+  const structuredDataLength = useWorkoutComposerSelector(
+    (s) => s.draft.structuredData.length,
+  )
+  const selectedRoutineId = useWorkoutComposerSelector(
+    (s) => s.draft.selectedRoutineId,
+  )
   const [isLoading, setIsLoading] = useState(false)
 
   // =============================================================================
@@ -219,11 +391,12 @@ export default function CreatePostScreen() {
   )
   // Recent exercises first (up to 50), then the rest alphabetically, so
   // autocomplete suggests frequently used exercises first.
+  const currentUserId = user?.id
   const allExercises = useMemo<Exercise[]>(() => {
-    if (!user?.id || exerciseCatalog.length === 0) return EMPTY_EXERCISE_LIST
+    if (!currentUserId || exerciseCatalog.length === 0) return EMPTY_EXERCISE_LIST
 
     const visible = exerciseCatalog.filter(
-      (e) => !e.created_by || e.created_by === user.id,
+      (e) => !e.created_by || e.created_by === currentUserId,
     )
     const visibleById = new Map(visible.map((e) => [e.id, e]))
     const recent: Exercise[] = []
@@ -237,7 +410,7 @@ export default function CreatePostScreen() {
 
     const recentIds = new Set(recent.map((e) => e.id))
     return [...recent, ...visible.filter((e) => !recentIds.has(e.id))]
-  }, [exerciseCatalog, exerciseUsage, user?.id])
+  }, [exerciseCatalog, exerciseUsage, currentUserId])
   const exerciseUsageCounts =
     (user?.id ? exerciseUsage?.usageCounts : undefined) ?? EMPTY_USAGE_COUNTS
   const [hasLoadedRoutines, setHasLoadedRoutines] = useState(false)
@@ -298,32 +471,6 @@ export default function CreatePostScreen() {
   const shouldShowWorkoutTimer =
     hasWorkoutDraftContent || hasElapsedWorkoutTime
 
-  const draftStats = useMemo(() => {
-    const BODYWEIGHT_FALLBACK_KG = 1
-    let volumeKg = 0
-    let setsCount = 0
-    structuredData.forEach((exercise) => {
-      exercise.sets.forEach((set) => {
-        const w = parseFloat(set.weight)
-        const r = parseFloat(set.reps)
-        if (!Number.isNaN(r) && r > 0) {
-          const weightKg =
-            !Number.isNaN(w) && w > 0
-              ? (convertInputToKg(w) ?? w)
-              : BODYWEIGHT_FALLBACK_KG
-          volumeKg += weightKg * r
-        }
-        if (set.weight?.trim() || set.reps?.trim() || set.duration?.trim()) {
-          setsCount += 1
-        }
-      })
-    })
-    return {
-      volumeKg: Math.round(volumeKg),
-      setsCount,
-      volumeDisplay: formatVolume(volumeKg, weightUnit),
-    }
-  }, [structuredData, weightUnit, convertInputToKg])
 
   const handleStructuredDataChange = useCallback(
     (newData: StructuredExerciseDraft[]) => {
@@ -525,30 +672,9 @@ export default function CreatePostScreen() {
   // =============================================================================
   // IMAGE ATTACHMENT STATE
   // =============================================================================
-  const spinValue = useRef(new Animated.Value(0)).current
-  const buttonScaleAnim = useRef(new Animated.Value(1)).current
+  const [spinValue] = useState(() => new Animated.Value(0))
+  const [buttonScaleAnim] = useState(() => new Animated.Value(1))
 
-  const notesInputRef = useRef<TextInput>(null)
-  const scrollViewRef = useRef<ScrollView>(null)
-  const toolbarTimerRef = useRef<View>(null)
-  const toolbarRoutineRef = useRef<View>(null)
-  const toolbarAddRef = useRef<View>(null)
-  const scrollYRef = useRef(0)
-  const nativeKeyboardHeightRef = useRef(0)
-  const keypadVisibleRef = useRef(false)
-  const structuredInputScrollUnlockTimeoutRef =
-    useRef<ReturnType<typeof setTimeout> | null>(null)
-  const toolbarMeasuredHeightRef = useRef(0)
-  const toolbarBlockingHeightRef = useRef(0)
-  const toolbarVisibleRef = useRef(false)
-  const keyboardSettleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const toolbarInsetLockTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const customSpacerReleaseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  )
-  const keypadTapShieldRef = useRef(false)
-  const keypadTapShieldTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const isSubmittingRef = useRef(false)
   const notesForFocusRef = useRef(notes)
   const workoutTitleForFocusRef = useRef(workoutTitle)
   const [isToolbarInsetLocked, setIsToolbarInsetLocked] = useState(false)
@@ -589,7 +715,7 @@ export default function CreatePostScreen() {
       const lineIndex = Math.max(1, notes.slice(0, cursorPosition).split('\n').length)
       const lineHeight = 24
       const inputPaddingTop =
-        isStructuredMode && (structuredData.length > 0 || selectedRoutine) ? 8 : 16
+        isStructuredMode && (structuredDataLength > 0 || selectedRoutine) ? 8 : 16
 
       notesInputRef.current.measureInWindow((_x, y, _width, height) => {
         if (height <= 0 || y <= 0) return
@@ -612,7 +738,7 @@ export default function CreatePostScreen() {
       notes,
       scrollFrameAboveKeyboard,
       selectedRoutine,
-      structuredData.length,
+      structuredDataLength,
     ],
   )
 
@@ -827,10 +953,24 @@ export default function CreatePostScreen() {
     },
   })
 
-  const styles = createStyles(colors, {
-    ...insets,
-    bottom: bottomSafeInset,
-  })
+  const styles = useMemo(
+    () =>
+      createStyles(colors, {
+        top: insets.top,
+        left: insets.left,
+        right: insets.right,
+        bottom: bottomSafeInset,
+      }),
+    [colors, insets.top, insets.left, insets.right, bottomSafeInset],
+  )
+  const statLabelStyle = useMemo(
+    () => [styles.statLabel, { color: colors.textTertiary }],
+    [styles, colors.textTertiary],
+  )
+  const statValueStyle = useMemo(
+    () => [styles.statValue, { color: colors.textPrimary }],
+    [styles, colors.textPrimary],
+  )
 
   // Animate camera processing and audio transcription spinner
   useEffect(() => {
@@ -850,30 +990,14 @@ export default function CreatePostScreen() {
 
   // Load user's routines and exercises
   const loadRoutinesAndExercises = useCallback(async () => {
-    try {
-      setHasLoadedRoutines(false)
-
-      if (user?.id) {
-        const [userRoutines, usage] = await Promise.all([
-          database.workoutRoutines.getAll(user.id),
-          loadExerciseUsage(user.id),
-          // Usually instant (warmed at app start); a catalog failure must not
-          // block routines from loading.
-          exerciseLookup.initialize().catch(() => undefined),
-        ])
-
-        setRoutines(userRoutines)
-        setExerciseUsage(usage)
-      } else {
-        setRoutines([])
-        setExerciseUsage(null)
-      }
-    } catch (error) {
-      console.error('[CreatePost] Error loading data:', error)
-    } finally {
-      setHasLoadedRoutines(true)
+    setHasLoadedRoutines(false)
+    const loaded = await fetchRoutinesAndUsage(currentUserId)
+    if (loaded) {
+      setRoutines(loaded.routines)
+      setExerciseUsage(loaded.usage)
     }
-  }, [user])
+    setHasLoadedRoutines(true)
+  }, [currentUserId])
 
   // Use exercise selection hook for navigation-based exercise search
   const { registerCallback } = useExerciseSelection()
@@ -912,21 +1036,6 @@ export default function CreatePostScreen() {
         blurInputs()
       })
 
-      const loadWorkoutCount = async () => {
-        try {
-          if (user?.id) {
-            const workouts = await database.workoutSessions.getRecent(
-              user.id,
-              1,
-            )
-            void workouts.length
-          }
-        } catch (error) {
-          console.error('Error loading workout count:', error)
-        }
-      }
-      loadWorkoutCount()
-
       loadRoutinesAndExercises()
 
       return () => {
@@ -941,7 +1050,6 @@ export default function CreatePostScreen() {
       isReviewing,
       returnToEditing,
       trackEvent,
-      user,
       loadRoutinesAndExercises,
     ]),
   )
@@ -1119,7 +1227,7 @@ export default function CreatePostScreen() {
     // Dismiss keyboard
     blurInputs()
 
-    if (!canReview) {
+    if (!canReviewWorkoutComposerSession(getSession())) {
       isSubmittingRef.current = false
       setIsLoading(false)
       Alert.alert(
@@ -1156,6 +1264,11 @@ export default function CreatePostScreen() {
     isSubmittingRef.current = false
     setIsLoading(false)
 
+    const draftStats = computeDraftStats(
+      getSession().draft.structuredData,
+      weightUnit,
+      convertInputToKg,
+    )
     router.push({
       pathname: '/(stand-alone)/finalize-workout',
       params: {
@@ -1215,6 +1328,14 @@ export default function CreatePostScreen() {
 
   const currentSuggestion = exerciseAutocomplete?.primary ?? null
 
+  // Warm the suggested exercise's "last time" history while the user is still
+  // typing, so accepting it shows previous weights/reps immediately.
+  const suggestedExerciseName = currentSuggestion?.name ?? null
+  useEffect(() => {
+    if (!currentUserId || !suggestedExerciseName) return
+    prefetchLastPerformanceForExercise(currentUserId, suggestedExerciseName)
+  }, [currentUserId, suggestedExerciseName])
+
   const variationSuggestions = useMemo(() => {
     const variations = exerciseAutocomplete?.variations ?? []
     if (variations.length < 2) return []
@@ -1240,38 +1361,58 @@ export default function CreatePostScreen() {
     )
   }, [showInlineVariations, variationSuggestions, currentSuggestion])
 
+  /**
+   * Patch "last workout" placeholders into already-inserted exercises once
+   * their history arrives. Matches by draft id so reorders/removals in the
+   * meantime are respected, and only fills sets without placeholders.
+   */
+  const hydrateExerciseHistory = useCallback(
+    (drafts: StructuredExerciseDraft[]) => {
+      drafts.forEach((draft) => {
+        void loadLastPerformance(draft.name).then((lastPerformance) => {
+          if (!lastPerformance) return
+          setStructuredData((prev) => {
+            const index = prev.findIndex((e) => e.id === draft.id)
+            if (index === -1) return prev
+            const updated = applyLastPerformance(prev[index], lastPerformance)
+            if (updated === prev[index]) return prev
+            const next = [...prev]
+            next[index] = updated
+            return next
+          })
+        })
+      })
+    },
+    [applyLastPerformance, loadLastPerformance, setStructuredData],
+  )
+
   const acceptSuggestionByName = useCallback(
     async (exerciseName: string) => {
-      try {
-        hapticSuccess()
+      hapticSuccess()
 
-        // 1. Create structured workout entry with history data
-        const newExercise = await createExerciseWithHistory(exerciseName)
+      // Insert right away: history placeholders come from cache when it's
+      // warm, otherwise they stream in after (never wait on the network).
+      const draft = createExerciseDraft(exerciseName)
 
-        setStructuredData((prev) => [...prev, newExercise])
-        setIsStructuredMode(true)
+      // Remove the line the user was typing the exercise name on.
+      const textBeforeCursor = notes.substring(0, cursorPosition)
+      const startOfLine = textBeforeCursor.lastIndexOf('\n') + 1
+      const newText =
+        notes.substring(0, startOfLine) + notes.substring(cursorPosition)
 
-        // 2. Remove the text that triggered the suggestion from the notes
-        // Find current line start/end
-        const textBeforeCursor = notes.substring(0, cursorPosition)
-        const lastNewlineIndex = textBeforeCursor.lastIndexOf('\n')
-        const startOfLine = lastNewlineIndex + 1
+      // One update, so the logger re-renders once.
+      updateDraft((current) => ({
+        structuredData: [...current.structuredData, draft.exercise],
+        isStructuredMode: true,
+        notes: newText,
+      }))
 
-        // We simply remove the line where the user was typing
-        const newText =
-          notes.substring(0, startOfLine) + notes.substring(cursorPosition)
-
-        setNotes(newText)
-        return true
-      } catch (error) {
-        console.error(
-          '[acceptSuggestionByName] Error accepting suggestion:',
-          error,
-        )
-        return false
+      if (draft.needsHistory) {
+        hydrateExerciseHistory([draft.exercise])
       }
+      return true
     },
-    [notes, cursorPosition, createExerciseWithHistory],
+    [notes, cursorPosition, createExerciseDraft, hydrateExerciseHistory, updateDraft],
   )
 
   const handleAcceptSuggestion = useCallback(() => {
@@ -1310,11 +1451,12 @@ export default function CreatePostScreen() {
       cursorPosition,
       allExercises,
       acceptSuggestionByName,
+      setNotes,
     ],
   )
 
   // Convert text to structured format
-  const handleConvertToStructured = useCallback(async () => {
+  const handleConvertToStructured = useCallback(() => {
     haptic('light')
 
     const parsed = parseExerciseBlockAtCursor(notes, cursorPosition)
@@ -1324,11 +1466,9 @@ export default function CreatePostScreen() {
     const resolution = resolveExerciseName(exerciseName, allExercises)
     const resolvedExerciseName = resolution.resolvedName ?? exerciseName
 
-    // Create exercise with history data, using the number of sets parsed from text
-    const baseExercise = await createExerciseWithHistory(
-      resolvedExerciseName,
-      sets.length,
-    )
+    // Insert right away; history placeholders stream in if not cached.
+    const draft = createExerciseDraft(resolvedExerciseName, sets.length)
+    const baseExercise = draft.exercise
 
     // Merge with user-typed data (preserve any values they already entered)
     const mergedExercise: StructuredExerciseDraft = {
@@ -1344,58 +1484,32 @@ export default function CreatePostScreen() {
       }),
     }
 
-    // Add to structured data FIRST, then enable structured mode
-    // This ensures the component renders with the exercise already in structuredData
-    setStructuredData((prev) => {
-      return [...prev, mergedExercise]
-    })
-
-    // Enable structured mode AFTER adding exercise to ensure component renders with data
-    if (!isStructuredMode) {
-      setIsStructuredMode(true)
-    }
-
     // Remove the converted text from notes
     const lines = notes.split('\n')
-    const newLines = [
+    const newNotes = [
       ...lines.slice(0, startLineIndex),
       ...lines.slice(endLineIndex + 1),
-    ]
-    const newNotes = newLines.join('\n')
-    setNotes(newNotes)
+    ].join('\n')
+
+    // One update, so the logger re-renders once.
+    updateDraft((current) => ({
+      structuredData: [...current.structuredData, mergedExercise],
+      isStructuredMode: true,
+      notes: newNotes,
+    }))
+
+    if (draft.needsHistory) {
+      hydrateExerciseHistory([mergedExercise])
+    }
     // showConvertButton will automatically update via useMemo
   }, [
     notes,
     cursorPosition,
     allExercises,
-    isStructuredMode,
-    createExerciseWithHistory,
+    createExerciseDraft,
+    hydrateExerciseHistory,
+    updateDraft,
   ])
-
-  /**
-   * Patch "last workout" placeholders into already-inserted exercises once
-   * their history arrives. Matches by draft id so reorders/removals in the
-   * meantime are respected, and only fills sets without placeholders.
-   */
-  const hydrateExerciseHistory = useCallback(
-    (drafts: StructuredExerciseDraft[]) => {
-      drafts.forEach((draft) => {
-        void loadLastPerformance(draft.name).then((lastPerformance) => {
-          if (!lastPerformance) return
-          setStructuredData((prev) => {
-            const index = prev.findIndex((e) => e.id === draft.id)
-            if (index === -1) return prev
-            const updated = applyLastPerformance(prev[index], lastPerformance)
-            if (updated === prev[index]) return prev
-            const next = [...prev]
-            next[index] = updated
-            return next
-          })
-        })
-      })
-    },
-    [applyLastPerformance, loadLastPerformance, setStructuredData],
-  )
 
   const handleMultiSelectExercises = useCallback(
     (exercises: Exercise[]) => {
@@ -1406,14 +1520,17 @@ export default function CreatePostScreen() {
       )
       const newExercises = drafts.map((d) => d.exercise)
 
-      setStructuredData((prev) => [...prev, ...newExercises])
-      setIsStructuredMode(true)
+      // One update, so the logger re-renders once.
+      updateDraft((current) => ({
+        structuredData: [...current.structuredData, ...newExercises],
+        isStructuredMode: true,
+      }))
 
       hydrateExerciseHistory(
         drafts.filter((d) => d.needsHistory).map((d) => d.exercise),
       )
     },
-    [createExerciseDraft, hydrateExerciseHistory, setStructuredData, setIsStructuredMode],
+    [createExerciseDraft, hydrateExerciseHistory, updateDraft],
   )
 
   const handleChooseExercisePress = useCallback(() => {
@@ -1510,7 +1627,8 @@ export default function CreatePostScreen() {
   useEffect(() => {
     let cancelled = false
 
-    if (!selectedRoutineId || !user?.id) {
+    const userId = user?.id
+    if (!selectedRoutineId || !userId) {
       setLastRoutineWorkout(null)
       return () => {
         cancelled = true
@@ -1519,28 +1637,18 @@ export default function CreatePostScreen() {
 
     setLastRoutineWorkout(null)
 
-    const loadLastRoutineWorkout = async () => {
-      try {
-        const lastWorkout = await database.workoutSessions.getLastForRoutine(
-          user.id,
-          selectedRoutineId,
-        )
-
-        if (!cancelled) {
-          setLastRoutineWorkout(lastWorkout ?? null)
-        }
-      } catch (error) {
+    database.workoutSessions
+      .getLastForRoutine(userId, selectedRoutineId)
+      .then((lastWorkout) => {
+        if (!cancelled) setLastRoutineWorkout(lastWorkout ?? null)
+      })
+      .catch((error) => {
         console.error(
           '[CreatePost] Error loading last workout for routine:',
           error,
         )
-        if (!cancelled) {
-          setLastRoutineWorkout(null)
-        }
-      }
-    }
-
-    void loadLastRoutineWorkout()
+        if (!cancelled) setLastRoutineWorkout(null)
+      })
 
     return () => {
       cancelled = true
@@ -1549,7 +1657,7 @@ export default function CreatePostScreen() {
 
   // Check if all structured exercises have been deleted and clear routine if so
   useEffect(() => {
-    const currentLength = structuredData.length
+    const currentLength = structuredDataLength
     const previousLength = previousStructuredDataLength.current
 
     // If we had exercises and now have zero (user deleted all)
@@ -1564,7 +1672,7 @@ export default function CreatePostScreen() {
 
     // Update previous length
     previousStructuredDataLength.current = currentLength
-  }, [selectedRoutine, structuredData, updateDraft])
+  }, [selectedRoutine, structuredDataLength, updateDraft])
 
   const editorToolbarProps = useMemo(
     () => ({
@@ -1791,22 +1899,11 @@ export default function CreatePostScreen() {
                     ]}
                   />
                 </View>
-                <View style={styles.statItem}>
-                  <Text style={[styles.statLabel, { color: colors.textTertiary }]}>
-                    Volume
-                  </Text>
-                  <Text style={[styles.statValue, { color: colors.textPrimary }]}>
-                    {draftStats.volumeDisplay.value} {draftStats.volumeDisplay.unit}
-                  </Text>
-                </View>
-                <View style={styles.statItem}>
-                  <Text style={[styles.statLabel, { color: colors.textTertiary }]}>
-                    Sets
-                  </Text>
-                  <Text style={[styles.statValue, { color: colors.textPrimary }]}>
-                    {draftStats.setsCount}
-                  </Text>
-                </View>
+                <DraftStatItems
+                  itemStyle={styles.statItem}
+                  labelStyle={statLabelStyle}
+                  valueStyle={statValueStyle}
+                />
               </View>
             </View>
 
@@ -1816,12 +1913,10 @@ export default function CreatePostScreen() {
             {/* Structured Workout Input - Shown when routine is loaded or manual exercises exist */}
             {isStructuredMode && (
               <View style={styles.structuredSection}>
-                <StructuredWorkoutInput
+                <PerfProfiler id="SWI">
+                <DraftStructuredWorkoutInput
                   routine={selectedRoutine || undefined}
                   lastWorkout={lastRoutineWorkout || undefined}
-                  initialExercises={
-                    structuredData.length > 0 ? structuredData : undefined
-                  }
                   inputsEnabled={areStructuredSetInputsEnabled}
                   onDataChange={handleStructuredDataChange}
                   onRestTimerStart={handleRestTimerStart}
@@ -1832,11 +1927,13 @@ export default function CreatePostScreen() {
                   onFocusedInputFrame={ensureStructuredInputVisible}
                   onKeypadStateChange={handleStructuredKeypadStateChange}
                   onFetchSetHistory={fetchSetHistory}
+                  onPeekSetHistory={peekSetHistory}
                   onFetchExerciseHistoricalBests={fetchExerciseHistoricalBests}
                   onExerciseNamePress={handleExerciseNamePress}
                   onReplaceExercise={handleManualReplaceExercise}
                   warmupCalculatorEnabled={warmupCalculatorEnabled}
                 />
+                </PerfProfiler>
               </View>
             )}
 
@@ -1848,7 +1945,7 @@ export default function CreatePostScreen() {
                   styles.notesInput,
                   { color: colors.textPrimary },
                   isStructuredMode &&
-                    (structuredData.length > 0 || selectedRoutine) &&
+                    (structuredDataLength > 0 || selectedRoutine) &&
                     styles.notesInputWithStructured,
                   {
                     paddingBottom: showInlineVariations
@@ -1903,7 +2000,7 @@ export default function CreatePostScreen() {
                       zIndex: 10, // Ensure it sits on top
                     },
                     isStructuredMode &&
-                      (structuredData.length > 0 || selectedRoutine) &&
+                      (structuredDataLength > 0 || selectedRoutine) &&
                       styles.notesInputWithStructured,
                   ]}
                   pointerEvents="box-none"
@@ -1976,6 +2073,7 @@ export default function CreatePostScreen() {
           {/* Custom numeric keypad - rendered here (outside ScrollView) so the
               TextInput retains native focus and caret stays visible */}
           {keypadProps && (
+            <PerfProfiler id="Keypad">
             <CustomNumericKeypad
               {...keypadProps}
               onDone={() => {
@@ -1983,6 +2081,7 @@ export default function CreatePostScreen() {
                 keypadProps.onDone()
               }}
             />
+            </PerfProfiler>
           )}
           {keypadTapShield && (
             <View

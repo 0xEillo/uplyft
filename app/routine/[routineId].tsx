@@ -6,7 +6,11 @@ import { RoutineExerciseCard } from '@/components/RoutineExerciseCard'
 import { SlideInView } from '@/components/slide-in-view'
 import { useAuth } from '@/contexts/auth-context'
 import { useTheme } from '@/contexts/theme-context'
-import { useWorkoutComposer } from '@/contexts/workout-composer-context'
+import {
+  selectHasActiveSession,
+  useWorkoutComposerActions,
+  useWorkoutComposerSelector,
+} from '@/contexts/workout-composer-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { database } from '@/lib/database'
 import { hapticSuccess } from '@/lib/haptics'
@@ -65,7 +69,8 @@ export default function RoutineDetailScreen() {
   const { routineId } = useLocalSearchParams<{ routineId: string }>()
   const router = useRouter()
   const { user } = useAuth()
-  const { hasActiveSession, seedRoutine } = useWorkoutComposer()
+  const hasActiveSession = useWorkoutComposerSelector(selectHasActiveSession)
+  const { seedRoutine } = useWorkoutComposerActions()
   const { isDark } = useTheme()
   const colors = useThemedColors()
   const insets = useSafeAreaInsets()
