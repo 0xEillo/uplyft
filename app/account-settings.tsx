@@ -1,3 +1,4 @@
+import { Paywall } from '@/components/paywall'
 import { AnalyticsEvents } from '@/constants/analytics-events'
 import {
   FontSize,
@@ -17,6 +18,7 @@ import {
 } from '@/components/ui/settings'
 import { useAnalytics } from '@/contexts/analytics-context'
 import { useAuth } from '@/contexts/auth-context'
+import { useSubscription } from '@/contexts/subscription-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
 import { database } from '@/lib/database'
 import { supabase } from '@/lib/supabase'
@@ -39,6 +41,8 @@ export default function SettingsScreenRoute() {
   const { returnTo } = useLocalSearchParams<{ returnTo?: string | string[] }>()
   const colors = useThemedColors()
   const [pendingRequestCount, setPendingRequestCount] = useState(0)
+  const { isProMember } = useSubscription()
+  const [paywallVisible, setPaywallVisible] = useState(false)
   const resolvedReturnTo =
     Array.isArray(returnTo) && returnTo.length > 0 ? returnTo[0] : returnTo
 
@@ -279,28 +283,37 @@ export default function SettingsScreenRoute() {
 
       <SettingsSection title="General">
         <SettingsCard>
+          {!isProMember ? (
+            <SettingsRow
+              icon="sparkles-outline"
+              title="Get Gym Bot Pro"
+              onPress={() => {
+                trackEvent(AnalyticsEvents.PAYWALL_SHOWN, {
+                  feature: 'upgrade_cta',
+                  source_screen: 'settings',
+                })
+                setPaywallVisible(true)
+              }}
+            />
+          ) : null}
           <SettingsRow
             icon="person-outline"
             title="Account Information"
-            description="User tag and email settings"
             onPress={() => router.push('/account-info-settings')}
           />
           <SettingsRow
             icon="star-outline"
             title="Subscription"
-            description="Manage your Pro membership"
             onPress={() => router.push('/subscription-settings')}
           />
           <SettingsRow
             icon="options-outline"
             title="Preferences"
-            description="Theme, units, and privacy"
             onPress={() => router.push('/preferences-settings')}
           />
           <SettingsRow
             icon="notifications-outline"
             title="Notifications"
-            description="Workout reminders and streak protection"
             onPress={() => router.push('/notification-settings')}
           />
         </SettingsCard>
@@ -311,7 +324,6 @@ export default function SettingsScreenRoute() {
           <SettingsRow
             icon="people-outline"
             title="Follow Requests"
-            description="Approve new followers or cancel invites"
             onPress={() => router.push('/follow-requests')}
             rightContent={
               <View style={styles.followRequestRight}>
@@ -329,7 +341,6 @@ export default function SettingsScreenRoute() {
           <SettingsRow
             icon="mail-outline"
             title="Contact Support"
-            description="support@repaifit.app"
             onPress={handleContactSupport}
           />
         </SettingsCard>
@@ -340,13 +351,11 @@ export default function SettingsScreenRoute() {
           <SettingsRow
             icon="shield-outline"
             title="Privacy Policy"
-            description="Read our privacy policy"
             onPress={handleOpenPrivacyPolicy}
           />
           <SettingsRow
             icon="document-text-outline"
             title="Terms of Use"
-            description="Read our terms of service"
             onPress={handleOpenTermsOfUse}
           />
         </SettingsCard>
@@ -357,7 +366,6 @@ export default function SettingsScreenRoute() {
           <SettingsRow
             icon="log-out-outline"
             title="Sign Out"
-            description="Log out of your account on this device"
             onPress={handleSignOut}
             rightContent={null}
           />
@@ -369,13 +377,17 @@ export default function SettingsScreenRoute() {
           <SettingsRow
             icon="trash-outline"
             title="Delete Account"
-            description="Permanently delete your data"
             onPress={handleDeleteAccount}
             destructive
             rightContent={null}
           />
         </SettingsCard>
       </SettingsSection>
+      <Paywall
+        visible={paywallVisible}
+        onClose={() => setPaywallVisible(false)}
+        feature="upgrade_cta"
+      />
     </SettingsScreen>
   )
 }

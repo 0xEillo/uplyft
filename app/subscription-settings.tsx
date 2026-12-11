@@ -1,3 +1,4 @@
+import { Paywall } from '@/components/paywall'
 import {
   SettingsCard,
   SettingsRow,
@@ -12,6 +13,7 @@ import {
   Spacing,
   Typography,
 } from '@/constants/theme'
+import { AnalyticsEvents } from '@/constants/analytics-events'
 import { useAnalytics } from '@/contexts/analytics-context'
 import { useSubscription } from '@/contexts/subscription-context'
 import { useThemedColors } from '@/hooks/useThemedColors'
@@ -34,6 +36,7 @@ export default function SubscriptionSettingsScreen() {
   const colors = useThemedColors()
   const { isProMember, customerInfo, restorePurchases } = useSubscription()
   const [isRestoring, setIsRestoring] = useState(false)
+  const [paywallVisible, setPaywallVisible] = useState(false)
 
   useEffect(() => {
     trackEvent('subscription_settings_viewed')
@@ -134,7 +137,6 @@ export default function SubscriptionSettingsScreen() {
           <SettingsRow
             icon="star-outline"
             title="Status"
-            description="Your current tier"
             rightContent={
               <View style={styles.statusBadge}>
                 <Text style={[styles.statusText, isProMember && styles.statusTextActive]}>
@@ -147,16 +149,27 @@ export default function SubscriptionSettingsScreen() {
             <SettingsRow
               icon="calendar-outline"
               title={status === 'trial' ? 'Trial Ends' : 'Renews'}
-              description="Next billing date"
               rightContent={
                 <Text style={styles.valueText}>{nextBillingDate}</Text>
               }
             />
           ) : null}
+          {!isProMember ? (
+            <SettingsRow
+              icon="sparkles-outline"
+              title="Upgrade to Gym Bot Pro"
+              onPress={() => {
+                trackEvent(AnalyticsEvents.PAYWALL_SHOWN, {
+                  feature: 'upgrade_cta',
+                  source_screen: 'subscription_settings',
+                })
+                setPaywallVisible(true)
+              }}
+            />
+          ) : null}
           <SettingsRow
             icon="refresh-outline"
             title="Restore Purchases"
-            description="Restore a previous purchase"
             onPress={handleRestorePurchases}
             disabled={isRestoring}
             rightContent={
@@ -175,12 +188,16 @@ export default function SubscriptionSettingsScreen() {
             <SettingsRow
               icon="open-outline"
               title="Manage Subscription"
-              description="Change or cancel plans"
               onPress={handleManageSubscription}
             />
           ) : null}
         </SettingsCard>
       </SettingsSection>
+      <Paywall
+        visible={paywallVisible}
+        onClose={() => setPaywallVisible(false)}
+        feature="upgrade_cta"
+      />
     </SettingsScreen>
   )
 }
