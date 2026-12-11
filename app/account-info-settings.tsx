@@ -68,7 +68,6 @@ export default function AccountInfoSettingsScreen() {
           <SettingsRow
             icon="at"
             title="User Tag"
-            description="Change your @handle"
             onPress={() => router.push('/edit-profile')}
             rightContent={
               <View style={styles.valueRow}>
@@ -86,7 +85,6 @@ export default function AccountInfoSettingsScreen() {
           <SettingsRow
             icon="mail-outline"
             title="Email"
-            description="Your linked email address"
             rightContent={
               isAnonymous ? (
                 <TouchableOpacity

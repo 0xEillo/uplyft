@@ -119,7 +119,6 @@ export default function CreatePostSettingsScreen() {
         <SettingsCard>
           <SettingsSwitchRow
             title="Show Warm-up Sets"
-            description="Display warm-up sets in workout posts."
             value={showWarmupSets}
             onValueChange={handleToggleShowWarmupSets}
           />
@@ -130,7 +129,6 @@ export default function CreatePostSettingsScreen() {
         <SettingsCard>
           <SettingsSwitchRow
             title="Play Sound"
-            description="Play a sound when your rest timer finishes."
             value={restTimerSoundEnabled}
             onValueChange={handleToggleRestTimerSound}
           />

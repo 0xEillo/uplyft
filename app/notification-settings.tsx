@@ -179,7 +179,6 @@ export default function NotificationSettingsScreen() {
           <SettingsSwitchRow
             icon="notifications-outline"
             title="Push Notifications"
-            description="Off-app updates for social activity and training reminders"
             value={notificationsEnabled}
             onValueChange={(v) => handleToggleRetention('enabled', v)}
             switchDisabled={toggleDisabled}
@@ -187,7 +186,6 @@ export default function NotificationSettingsScreen() {
           <SettingsSwitchRow
             icon="people-outline"
             title="Followed Workouts"
-            description="Push when someone you follow posts a workout"
             value={retentionPrefs?.followed_workout_posts_enabled ?? false}
             onValueChange={(v) =>
               handleToggleRetention('followed_workout_posts_enabled', v)
@@ -197,7 +195,6 @@ export default function NotificationSettingsScreen() {
           <SettingsSwitchRow
             icon="time-outline"
             title="Scheduled Workout"
-            description="Nudge near your preferred training hour"
             value={retentionPrefs?.scheduled_reminders_enabled ?? false}
             onValueChange={(v) =>
               handleToggleRetention('scheduled_reminders_enabled', v)
@@ -207,7 +204,6 @@ export default function NotificationSettingsScreen() {
           <SettingsSwitchRow
             icon="flame-outline"
             title="Streak Protection"
-            description="Evening reminder when your streak is in danger"
             value={retentionPrefs?.streak_protection_enabled ?? false}
             onValueChange={(v) =>
               handleToggleRetention('streak_protection_enabled', v)
@@ -217,7 +213,6 @@ export default function NotificationSettingsScreen() {
           <SettingsSwitchRow
             icon="walk-outline"
             title="Inactivity Nudges"
-            description="Comeback reminders after a few days away"
             value={retentionPrefs?.inactivity_enabled ?? false}
             onValueChange={(v) => handleToggleRetention('inactivity_enabled', v)}
             switchDisabled={childToggleDisabled}
@@ -225,7 +220,6 @@ export default function NotificationSettingsScreen() {
           <SettingsSwitchRow
             icon="calendar-outline"
             title="Weekly Recap"
-            description="Monday recap to kick off your week"
             value={retentionPrefs?.weekly_recaps_enabled ?? false}
             onValueChange={(v) =>
               handleToggleRetention('weekly_recaps_enabled', v)
@@ -235,7 +229,6 @@ export default function NotificationSettingsScreen() {
           <SettingsSwitchRow
             icon="trophy-outline"
             title="Milestones"
-            description="Celebrate major training milestones"
             value={retentionPrefs?.milestones_enabled ?? false}
             onValueChange={(v) => handleToggleRetention('milestones_enabled', v)}
             switchDisabled={childToggleDisabled}

@@ -100,7 +100,6 @@ export default function PreferencesSettingsScreen() {
           <SettingsRow
             icon="barbell-outline"
             title="Weight Units"
-            description="Choose your preferred unit system"
             rightContent={
               <TouchableOpacity
                 style={styles.cycleButton}
@@ -115,7 +114,6 @@ export default function PreferencesSettingsScreen() {
           <SettingsRow
             icon="color-palette-outline"
             title="Theme"
-            description="App appearance"
             rightContent={
               <TouchableOpacity
                 style={styles.cycleButton}
@@ -133,7 +131,6 @@ export default function PreferencesSettingsScreen() {
           <SettingsSwitchRow
             icon="lock-closed-outline"
             title="Private Profile"
-            description="Only followers can see your workouts"
             value={profile?.is_private ?? false}
             onValueChange={handleTogglePrivacy}
             switchDisabled={!profile || isPrivacyUpdating}
